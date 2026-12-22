@@ -4,7 +4,7 @@ import { signIn } from "./helpers";
 const PAGES = [
   "/",
   "/schedule",
-  "/leaderboard",
+  "/champions",
   "/sports/fifa",
   "/sports/fifa?competition=fifa-singles&view=bracket",
   "/sports/chess?view=standings",
@@ -54,12 +54,12 @@ test("the TV display changes screens and follows the settings", async ({
   await signIn(page);
   await page.goto("/admin/settings?tab=display");
   await page.getByLabel("Seconds per screen").fill("5");
-  await page.getByLabel(/Message at the bottom/).fill("Lunch at 13:00");
+  await page.getByLabel(/Message at the bottom/).fill("Lunch at 1:00 PM");
   await page.getByRole("button", { name: "Save TV display" }).click();
   await expect(page.getByText("TV display saved")).toBeVisible();
 
   await page.goto("/display");
-  await expect(page.getByText("Lunch at 13:00")).toBeVisible();
+  await expect(page.getByText("Lunch at 1:00 PM")).toBeVisible();
   const scene = page.locator("section[aria-label]").first();
   const first = await scene.getAttribute("aria-label");
   await expect(scene).not.toHaveAttribute("aria-label", first!, {
@@ -91,8 +91,7 @@ test("a TV screen shows one sport, and can stay on it", async ({ page }) => {
         ),
       ],
     }));
-    if (!found.title.startsWith("All sports"))
-      expect(found.sports.length, found.title).toBeLessThanOrEqual(1);
+    expect(found.sports.length, found.title).toBeLessThanOrEqual(1);
     await page.getByLabel("Next scene").click();
   }
 
@@ -122,6 +121,30 @@ test("a first-time visitor finds every champion", async ({ page }) => {
   await expect(
     main.getByRole("link").filter({ hasText: "FIFA singles" }),
   ).not.toContainText("Champion");
+  // The address from before the overall ranking was dropped still works.
+  await page.goto("/leaderboard");
+  await expect(page).toHaveURL(/\/champions$/);
+});
+
+test("every time has 12 hours with AM or PM", async ({ page }) => {
+  for (const path of ["/schedule?show=all", "/"]) {
+    await page.goto(path);
+    const main = page.getByRole("main");
+    await expect(main, path).toContainText(/\b(1[0-2]|[1-9]):[0-5]\d [AP]M\b/, {
+      useInnerText: true,
+    });
+    // Race times such as 1:42.310 are no times of day.
+    expect(await main.innerText(), path).not.toMatch(
+      /\b\d{1,2}:[0-5]\d(?![.\d]| [AP]M)/,
+    );
+  }
+  await signIn(page);
+  await page.goto("/admin/schedule");
+  await expect(page.getByLabel(/, AM or PM$/).first()).toHaveValue(/^[AP]M$/);
+  await expect(page.getByLabel(/, hour$/).first()).toHaveValue(
+    /^(1[0-2]|[1-9])$/,
+  );
+  await expect(page.locator("input[type=time]")).toHaveCount(0);
 });
 
 for (const reducedMotion of ["reduce", "no-preference"] as const)

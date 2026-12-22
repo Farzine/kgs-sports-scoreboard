@@ -8,6 +8,7 @@ paths:
 
 - Server Components by default. Add `"use client"` only to the part that is interactive.
 - Scores and times use the `score` type classes with tabular numerals.
+- The time of day always has 12 hours with AM or PM: `formatClock`, `formatDateTime` and `sayClock` in `src/lib/time.ts`, `DateTimeInput` in forms.
 - Live is always `LiveBadge`, a filled plate. Never use `live` as a text colour. Gold means champion and is not decoration.
 - Every sport has its own colours, set with `data-sport` or `data-page-sport`. Use `primary`, `sport`, `striped` and `patterned`, never the colour of one sport by name.
 - Write in sentence case. The `sporty` class sets titles, navigation and names on the scoreboard in capitals. No text smaller than 13 px, and no body text under 15 px.

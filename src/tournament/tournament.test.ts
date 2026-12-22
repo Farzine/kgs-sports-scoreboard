@@ -10,7 +10,6 @@ import {
   seedSlots,
 } from "./draw";
 import { computeRound, cutSize } from "./field";
-import { computeLeaderboard } from "./leaderboard";
 import { computePlacements } from "./placements";
 import { reconcile, settledTies } from "./reconcile";
 import { computeStandings, openTies } from "./standings";
@@ -853,87 +852,6 @@ describe("Ranked rounds", () => {
     expect(new Set(firstRun).size).toBe(10);
     expect(Math.max(...t.matches.map((m) => m.field.length))).toBe(4);
     expect(computeRound(t.config, 1, t.matches).rows).toHaveLength(10);
-  });
-});
-
-describe("Championship leaderboard", () => {
-  const scheme = { first: 10, second: 7, third: 5, participation: 1 };
-  const members = new Map([
-    ["e1", ["ann"]],
-    ["e2", ["bob", "cem"]],
-    ["e3", ["dia"]],
-    ["e4", ["ann"]],
-  ]);
-
-  it("adds points and medals over competitions", () => {
-    const rows = computeLeaderboard({
-      mode: "people",
-      scheme,
-      competitions: [
-        {
-          id: "x",
-          members,
-          placements: [
-            { entryId: "e1", place: 1 },
-            { entryId: "e2", place: 2 },
-          ],
-        },
-        {
-          id: "y",
-          members,
-          placements: [
-            { entryId: "e3", place: 1 },
-            { entryId: "e4", place: 5 },
-          ],
-        },
-      ],
-    });
-    expect(rows.map((row) => [row.id, row.points, row.rank])).toEqual([
-      ["ann", 11, 1],
-      ["dia", 10, 2],
-      ["bob", 7, 3],
-      ["cem", 7, 3],
-    ]);
-    expect(rows[0]).toMatchObject({ gold: 1, silver: 0, played: 2 });
-  });
-
-  it("counts taking part once per person, but for every department entry", () => {
-    const board = (mode: "people" | "departments") =>
-      computeLeaderboard({
-        mode,
-        scheme,
-        competitions: [
-          {
-            id: "x",
-            members,
-            placements: [
-              { entryId: "e4", place: 5 },
-              { entryId: "e1", place: 1 },
-            ],
-          },
-        ],
-      })[0];
-    expect(board("people")).toMatchObject({ points: 10, played: 1 });
-    expect(board("departments")).toMatchObject({ points: 11, played: 2 });
-  });
-
-  it("separates equal points by medals", () => {
-    const rows = computeLeaderboard({
-      mode: "people",
-      scheme: { first: 5, second: 5, third: 0, participation: 0 },
-      competitions: [
-        {
-          id: "x",
-          members,
-          placements: [
-            { entryId: "e3", place: 2 },
-            { entryId: "e1", place: 1 },
-          ],
-        },
-      ],
-    });
-    expect(rows.map((row) => row.id)).toEqual(["ann", "dia"]);
-    expect(rows[1]!.rank).toBe(2);
   });
 });
 

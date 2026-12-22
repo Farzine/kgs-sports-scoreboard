@@ -3,9 +3,7 @@ import Image from "next/image";
 import { Kite } from "@/components/brand/kite";
 import { SportObject } from "@/components/brand/live-object";
 import { LiveRefresh } from "@/components/site/live-refresh";
-import { ChampionBanner } from "@/components/sports/champion-banner";
 import { Bracket } from "@/components/sports/bracket";
-import { Leaderboard } from "@/components/sports/leaderboard";
 import { MatchCard } from "@/components/sports/match-card";
 import { Podium } from "@/components/sports/podium";
 import { RoundTable } from "@/components/sports/round-table";
@@ -265,43 +263,11 @@ function sportScenes(sport: Sport, { event, competitions }: Snapshot): Scene[] {
     .flatMap((section) => {
       if (section === "standings") return tables();
       if (section === "winners") return winners();
-      if (section === "leaderboard" || started) return [];
+      if (started) return [];
       started = true;
       return now();
     })
     .map((scene) => ({ ...scene, sport }));
-}
-
-function buildScenes(snapshot: Snapshot, only: Sport | undefined): Scene[] {
-  const { event, competitions, leaderboard } = snapshot;
-  const list = only ? [only] : event.sports;
-  const scenes = list.flatMap((sport) => sportScenes(sport, snapshot));
-  if (
-    !only &&
-    leaderboard?.length &&
-    event.display.sections.includes("leaderboard")
-  )
-    scenes.push({
-      key: "leaderboard",
-      sport: null,
-      title: "Overall ranking",
-      content: (
-        <Fit>
-          <div className="mx-auto grid w-full max-w-5xl gap-5">
-            <ChampionBanner
-              rows={leaderboard}
-              finished={
-                competitions.filter((item) => item.status === "completed")
-                  .length
-              }
-              total={competitions.length}
-            />
-            <Leaderboard rows={leaderboard.slice(0, 5)} />
-          </div>
-        </Fit>
-      ),
-    });
-  return scenes;
 }
 
 export default async function DisplayPage({
@@ -311,7 +277,11 @@ export default async function DisplayPage({
   const query = await searchParams;
   // /display?sport=chess keeps a screen on one sport.
   const only = snapshot?.event.sports.find((item) => item === query.sport);
-  const scenes = snapshot ? buildScenes(snapshot, only) : [];
+  const scenes = snapshot
+    ? (only ? [only] : snapshot.event.sports).flatMap((sport) =>
+        sportScenes(sport, snapshot),
+      )
+    : [];
   const live = liveMatches(allMatches(snapshot?.competitions ?? []));
   return (
     <main>

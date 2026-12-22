@@ -1,7 +1,6 @@
 import "server-only";
 import mongoose, { Schema, type Model, type Types } from "mongoose";
 import type { Format, Sport } from "@/sports";
-import type { PointsScheme } from "@/tournament/leaderboard";
 import type { Placement } from "@/tournament/placements";
 import type { MatchData, Structure, TieDecisions } from "@/tournament/types";
 import type { DisplaySection, EventStatus, Role } from "@/lib/constants";
@@ -21,11 +20,6 @@ export interface EventDoc {
   /** The event the public site shows. At most one. */
   featured: boolean;
   sports: Sport[];
-  leaderboard: {
-    enabled: boolean;
-    mode: "people" | "departments";
-    points: PointsScheme;
-  };
   display: {
     sections: DisplaySection[];
     seconds: number;
@@ -161,7 +155,6 @@ const eventSchema = new Schema<EventDoc>(
     status: { type: String, required: true },
     featured: { type: Boolean, default: false },
     sports: [String],
-    leaderboard: { type: mixed, required: true },
     display: { type: mixed, required: true },
     revision: { type: Number, default: 0 },
   },

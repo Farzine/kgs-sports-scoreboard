@@ -35,7 +35,7 @@ import { sports, SPORTS } from "@/sports";
 import { useRun } from "./run";
 
 const schema = z.object(eventFields);
-export type EventItem = Omit<EventRow, "leaderboard" | "display" | "revision">;
+export type EventItem = Omit<EventRow, "display" | "revision">;
 
 export function EventDesk({
   events,

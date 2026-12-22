@@ -11,6 +11,7 @@ import {
 import { Emblem } from "@/components/brand/emblem";
 import { Badge, LiveBadge, STATUS_LABELS } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DateTimeInput } from "@/components/ui/date-time";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { cn, plural } from "@/lib/utils";
@@ -50,7 +51,7 @@ export function ScheduleRow({
       )}
     >
       <form
-        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_14rem_9rem_auto]"
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 lg:grid-cols-[minmax(0,1fr)_25rem_9rem_auto]"
         onSubmit={(event) => {
           event.preventDefault();
           void run(
@@ -76,20 +77,19 @@ export function ScheduleRow({
             <Badge tone="good">{STATUS_LABELS.completed}</Badge>
           )}
         </div>
-        <Input
-          type="datetime-local"
-          aria-label={`Time of ${item.title}`}
-          className="max-md:col-span-full"
+        <DateTimeInput
+          label={`Time of ${item.title}`}
+          className="col-span-full lg:col-span-1"
           disabled={!open}
           value={at}
-          onChange={(event) => setAt(event.target.value)}
+          onChange={setAt}
         />
         <Input
           aria-label={`Place of ${item.title}`}
           placeholder="Place"
           list="venues"
           maxLength={60}
-          className={cn(!canManage && "max-md:col-span-full")}
+          className={cn(!canManage && "max-lg:col-span-full")}
           disabled={!open}
           value={venue}
           onChange={(event) => setVenue(event.target.value)}
@@ -175,6 +175,7 @@ function FillForm({
   const { run, pending } = useRun();
   const [id, setId] = useState(competitions[0]?.id);
   const chosen = competitions.find((item) => item.id === id);
+  const [start, setStart] = useState(chosen?.start ?? "");
   if (!chosen) return <p>There are no open matches. Make a draw first.</p>;
   return (
     <form
@@ -186,7 +187,7 @@ function FillForm({
           () =>
             fillScheduleAction({
               competitionId: chosen.id,
-              start: String(data.get("start")),
+              start,
               minutes: Number(data.get("minutes")),
               venues: String(data.get("venues"))
                 .split(",")
@@ -203,7 +204,11 @@ function FillForm({
           <Select
             {...props}
             value={id}
-            onChange={(event) => setId(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setId(next);
+              setStart(competitions.find((item) => item.id === next)!.start);
+            }}
           >
             {competitions.map((item) => (
               <option key={item.id} value={item.id}>
@@ -214,18 +219,18 @@ function FillForm({
         )}
       </Field>
       <div key={id} className="grid gap-4 sm:grid-cols-2">
-        <Field label="First match">
+        <Field label="First match" className="sm:col-span-2">
           {(props) => (
-            <Input
+            <DateTimeInput
               {...props}
-              name="start"
-              type="datetime-local"
+              label="First match"
               required
-              defaultValue={chosen.start}
+              value={start}
+              onChange={setStart}
             />
           )}
         </Field>
-        <Field label="Minutes per match">
+        <Field label="Minutes per match" className="sm:col-span-2">
           {(props) => (
             <Input
               {...props}

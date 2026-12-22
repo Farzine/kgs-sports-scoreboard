@@ -27,8 +27,9 @@ const group = (...parts: Object3D[]) => new Group().add(...parts);
 const POSES: Record<Sport, () => [Object3D, [number, number, number]]> = {
   fifa() {
     const ball = football();
-    ball.rotation.set(0.35, 0.3, 0.1);
-    return [ball, [0, 0.2, 1]];
+    // A corner of three panels, so that all three colours show.
+    ball.rotation.set(-0.28, 1.09, -0.49);
+    return [ball, [0, 0, 1]];
   },
   chess() {
     const piece = knight();
@@ -165,7 +166,7 @@ export async function kitePoster() {
     ...kiteShow(scene),
     step() {},
   }));
-  stage.size(650, 900, 1);
+  stage.size(810, 900, 1);
   stage.play(true);
   await new Promise((resolve) => setTimeout(resolve, 600));
   // Asked for after the stage has asked, so it runs after the stage has drawn
@@ -173,8 +174,8 @@ export async function kitePoster() {
   const url = await new Promise<string>((resolve) =>
     requestAnimationFrame(() => {
       const small = document.createElement("canvas");
-      [small.width, small.height] = [650, 900];
-      small.getContext("2d")!.drawImage(canvas, 0, 0, 650, 900);
+      [small.width, small.height] = [810, 900];
+      small.getContext("2d")!.drawImage(canvas, 0, 0, 810, 900);
       resolve(small.toDataURL("image/webp", 0.84));
     }),
   );

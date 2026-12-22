@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DISPLAY_SECTIONS,
   EVENT_STATUS_LABELS,
+  knownSections,
   PUBLIC_STATUSES,
 } from "@/lib/constants";
 import { eventFields } from "@/lib/schemas";
@@ -22,24 +23,12 @@ import { authorize } from "./permissions";
 import { idSchema, toId } from "./records";
 import { uniqueSlug } from "./slug";
 
-const points = z.number().min(0).max(1000);
-
 export const createEventSchema = z.object(eventFields);
 export const updateEventSchema = z.object({
   eventId: idSchema,
   ...eventFields,
 });
 export const eventTargetSchema = z.object({ eventId: idSchema });
-export const leaderboardSchema = eventTargetSchema.extend({
-  enabled: z.boolean(),
-  mode: z.enum(["people", "departments"]),
-  points: z.object({
-    first: points,
-    second: points,
-    third: points,
-    participation: points,
-  }),
-});
 export const displaySchema = eventTargetSchema.extend({
   sections: z
     .array(z.enum(DISPLAY_SECTIONS))
@@ -63,8 +52,10 @@ const toRow = ({ _id, ...event }: EventDoc): EventRow => ({
   status: event.status,
   featured: event.featured,
   sports: event.sports,
-  leaderboard: event.leaderboard,
-  display: event.display,
+  display: {
+    ...event.display,
+    sections: knownSections(event.display.sections),
+  },
   revision: event.revision,
 });
 
@@ -94,11 +85,6 @@ export async function createEvent(
         {
           ...input,
           slug,
-          leaderboard: {
-            enabled: true,
-            mode: "people",
-            points: { first: 10, second: 7, third: 5, participation: 1 },
-          },
           display: {
             sections: [...DISPLAY_SECTIONS],
             seconds: 12,
@@ -209,18 +195,6 @@ export async function featureEvent(
     return {};
   });
 }
-
-export const updateLeaderboard = (
-  user: CurrentUser,
-  { eventId, ...leaderboard }: z.infer<typeof leaderboardSchema>,
-) =>
-  change(
-    user,
-    eventId,
-    "event.leaderboard",
-    { leaderboard },
-    () => "Changed the championship points",
-  );
 
 export const updateDisplay = (
   user: CurrentUser,

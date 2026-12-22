@@ -19,7 +19,7 @@ A new sport is a new engine folder, a score form and a score display. Events, sc
 
 ## Must have
 
-1. Organisers can run a whole event: event, participants, teams, competitions, draw, schedule, scores, results, points table, display screen.
+1. Organisers can run a whole event: event, participants, teams, competitions, draw, schedule, scores, results, champions, display screen.
 2. Finalising a result updates standings and moves qualifiers on, on the server, in one step.
 3. Correcting a result repairs everything that depended on it. If later scores would be lost, the organiser sees which matches and confirms.
 4. Two people scoring at once cannot silently overwrite each other.
@@ -36,7 +36,7 @@ A new sport is a new engine folder, a score form and a score display. Events, sc
 - A darts or NFS round cannot be closed while someone has no score and is not marked absent.
 - A tie on the cut line follows the competition's rule: everyone tied goes through, or the organiser enters a tie-break.
 - A bye is not a win in group statistics, but is a point in a Swiss tournament.
-- Championship points come only from competitions the organiser has confirmed as final.
+- A competition has a champion only after the organiser has confirmed its results. There is no ranking or champion across competitions.
 
 ## Out of scope
 

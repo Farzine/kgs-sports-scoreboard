@@ -1,11 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { PUBLIC_STATUSES, type EventStatus } from "@/lib/constants";
-import type { Sport } from "@/sports";
 import {
-  computeLeaderboard,
-  type LeaderboardRow,
-} from "@/tournament/leaderboard";
+  knownSections,
+  PUBLIC_STATUSES,
+  type EventStatus,
+} from "@/lib/constants";
+import type { Sport } from "@/sports";
 import { connect } from "./db";
 import { Events, type EventDoc } from "./models";
 import { loadCompetitions, type CompetitionView } from "./views";
@@ -22,24 +22,11 @@ export interface PublicEvent {
   display: EventDoc["display"];
 }
 
-export interface ChampionshipRow extends Omit<
-  LeaderboardRow,
-  "id" | "achievements"
-> {
-  id: string;
-  name: string;
-  detail: string;
-  achievements: { competition: string; sport: Sport; place: number }[];
-}
-
 export interface Snapshot {
   /** Changes whenever a spectator could see something new. */
   revision: string;
   event: PublicEvent;
   competitions: CompetitionView[];
-  /** Null when the event does not use a championship table. */
-  leaderboard: ChampionshipRow[] | null;
-  points: EventDoc["leaderboard"]["points"];
 }
 
 const featured = () => ({
@@ -97,58 +84,11 @@ async function load(event: EventDoc, revision: string): Promise<Snapshot> {
       venue: event.venue,
       status: event.status,
       sports: event.sports,
-      display: event.display,
+      display: {
+        ...event.display,
+        sections: knownSections(event.display.sections),
+      },
     },
     competitions,
-    leaderboard: event.leaderboard.enabled
-      ? championship(event.leaderboard, competitions)
-      : null,
-    points: event.leaderboard.points,
   };
-}
-
-export function championship(
-  { mode, points }: EventDoc["leaderboard"],
-  competitions: CompetitionView[],
-): ChampionshipRow[] {
-  const labels = new Map<string, { name: string; detail: string }>();
-  const final = competitions.filter((item) => item.status === "completed");
-  const rows = computeLeaderboard({
-    scheme: points,
-    mode,
-    competitions: final.map((competition) => ({
-      id: competition.id,
-      placements: competition.placements,
-      members: new Map(
-        competition.entries.map((entry) => [
-          entry.id,
-          entry.people.flatMap((person) => {
-            if (mode === "people") {
-              labels.set(person.id, {
-                name: person.name,
-                detail: person.department,
-              });
-              return [person.id];
-            }
-            if (!person.department) return [];
-            const key = person.department.toLowerCase();
-            labels.set(key, { name: person.department, detail: "" });
-            return [key];
-          }),
-        ]),
-      ),
-    })),
-  });
-  const byId = new Map(final.map((item) => [item.id, item]));
-  return rows.map(({ achievements, ...row }) => ({
-    ...row,
-    ...labels.get(row.id)!,
-    achievements: achievements
-      .filter((item) => item.place <= 3)
-      .map((item) => ({
-        competition: byId.get(item.competitionId)!.name,
-        sport: byId.get(item.competitionId)!.sport,
-        place: item.place,
-      })),
-  }));
 }

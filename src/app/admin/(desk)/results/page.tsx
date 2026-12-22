@@ -58,7 +58,7 @@ export default async function ResultsPage() {
                   </h2>
                   <p className="text-sm text-muted-foreground">
                     {confirmed
-                      ? "Confirmed. The championship points are given."
+                      ? "Confirmed. The champion is announced."
                       : item.decided
                         ? "Everything is played. Check the table, then confirm."
                         : item.ties.length

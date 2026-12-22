@@ -7,7 +7,7 @@ import { Score } from "@/components/sports/match-card";
 import { LiveBadge } from "@/components/ui/badge";
 import { QuickLink } from "@/components/ui/quick-link";
 import { allMatches, bySchedule } from "@/lib/select";
-import { formatClock, formatDay, toLocalInput } from "@/lib/time";
+import { formatClock, formatDay, sayClock, toLocalInput } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 import { getSnapshot } from "@/server/public";
 import type { MatchView } from "@/server/views";
@@ -118,10 +118,10 @@ export default async function SchedulePage({
           {[...slots].map(([hour, list]) => (
             <section
               key={hour}
-              className="grid reveal gap-3 md:grid-cols-[7rem_minmax(0,1fr)]"
+              className="grid reveal gap-3 md:grid-cols-[8rem_minmax(0,1fr)]"
             >
               <h2 className="score text-2xl md:pt-3">
-                {hour ? `${hour.slice(11)}:00` : "No set time"}
+                {hour ? sayClock(`${hour.slice(11)}:00`) : "No set time"}
               </h2>
               <ul className="overflow-hidden rounded-lg border border-border bg-card">
                 {list.map((match, index) => (
@@ -150,11 +150,11 @@ function Row({ match, timezone }: { match: MatchView; timezone: string }) {
     <QuickLink
       href={`/matches/${match.id}`}
       data-status={match.status}
-      className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 hover:bg-secondary sm:grid-cols-[3rem_2rem_minmax(0,1fr)_auto] sm:gap-x-4"
+      className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 hover:bg-secondary sm:grid-cols-[4.75rem_2rem_minmax(0,1fr)_auto] sm:gap-x-4"
     >
       {/* Below each other on a phone, so that the names have room. */}
       <span className="flex flex-col items-start gap-1.5 sm:contents">
-        <span className="score text-lg font-medium text-muted-foreground">
+        <span className="score text-base font-medium whitespace-nowrap text-muted-foreground sm:text-lg">
           {match.scheduledAt && formatClock(match.scheduledAt, timezone)}
         </span>
         <Emblem sport={match.sport} className="size-8" />

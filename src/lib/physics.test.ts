@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   cloth,
   flight,
+  jointOf,
   moveBall,
   moveCloth,
-  moveRope,
-  rope,
   spring,
   throwTo,
   type Ball,
+  type Vec,
 } from "./physics";
 
 const DT = 1 / 240;
@@ -79,31 +79,6 @@ describe("spring", () => {
   });
 });
 
-describe("moveRope", () => {
-  const calm = { x: 0, y: 0, z: 0 };
-  const run = (wind: typeof calm) => {
-    const points = rope(calm, 12, 0.1);
-    for (let i = 0; i < 240 * 6; i++)
-      moveRope(points, calm, 0.1, () => wind, 2, 1 / 120);
-    return points;
-  };
-
-  it("hangs straight down without wind and keeps its length", () => {
-    const end = run(calm).at(-1)!;
-    expect(end.x).toBeCloseTo(0, 3);
-    expect(end.y).toBeCloseTo(-1.1, 1);
-  });
-
-  it("is blown to the side by wind", () => {
-    const points = run({ x: -6, y: 0, z: 0 });
-    expect(points.at(-1)!.x).toBeLessThan(-0.4);
-    for (let i = 1; i < points.length; i++) {
-      const [a, b] = [points[i - 1]!, points[i]!];
-      expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeCloseTo(0.1, 1);
-    }
-  });
-});
-
 describe("moveCloth", () => {
   /** A square of 5 by 5 points, 1 m wide, sewn to a frame along its edge. */
   const sail = (slack: number) => {
@@ -151,5 +126,41 @@ describe("moveCloth", () => {
       );
       expect(length).toBeLessThan(most * 1.03);
     });
+  });
+});
+
+describe("jointOf", () => {
+  const from = { x: 0, y: 1, z: 0 };
+  const bend = { x: 0, y: 0, z: 1 };
+  const gap = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+  it("keeps the length of both bones and reaches the target", () => {
+    const to = { x: 0.2, y: 0.5, z: 0.1 };
+    const { joint, end } = jointOf(from, to, 0.42, 0.4, bend);
+    expect(gap(from, joint)).toBeCloseTo(0.42, 6);
+    expect(gap(joint, end)).toBeCloseTo(0.4, 6);
+    expect(gap(end, to)).toBeCloseTo(0, 6);
+  });
+
+  it("bends to the side it is told to", () => {
+    const to = { x: 0, y: 0.4, z: 0 };
+    expect(jointOf(from, to, 0.4, 0.4, bend).joint.z).toBeGreaterThan(0.1);
+    expect(
+      jointOf(from, to, 0.4, 0.4, { x: 0, y: 0, z: -1 }).joint.z,
+    ).toBeLessThan(-0.1);
+  });
+
+  it("stretches towards something out of reach", () => {
+    const { joint, end } = jointOf(from, { x: 0, y: -5, z: 0 }, 0.4, 0.4, bend);
+    expect(gap(from, end)).toBeCloseTo(0.8, 2);
+    expect(end.x).toBeCloseTo(0, 6);
+    expect(joint.y).toBeCloseTo(0.6, 2);
+  });
+
+  it("stays a number when the target is at the start", () => {
+    const { joint, end } = jointOf(from, from, 0.3, 0.3, bend);
+    for (const value of [...Object.values(joint), ...Object.values(end)])
+      expect(value).toBeTypeOf("number");
+    expect(Object.values(joint).every(Number.isFinite)).toBe(true);
   });
 });

@@ -3,7 +3,6 @@ import { PageTitle } from "@/components/admin/page-title";
 import {
   AccountDesk,
   DisplayForm,
-  LeaderboardForm,
   PasswordForm,
 } from "@/components/admin/settings-desk";
 import { LinkTabs } from "@/components/ui/tabs";
@@ -21,12 +20,7 @@ export default async function SettingsPage({
   const { user, events, event } = await getWorkspace();
   const manages = event && can(user, "manage", { eventId: event.id });
   const tabs = [
-    ...(manages
-      ? [
-          { key: "championship", name: "Championship" },
-          { key: "display", name: "TV display" },
-        ]
-      : []),
+    ...(manages ? [{ key: "display", name: "TV display" }] : []),
     { key: "password", name: "Your password" },
     ...(can(user, "system") ? [{ key: "accounts", name: "Accounts" }] : []),
   ];
@@ -34,7 +28,7 @@ export default async function SettingsPage({
   return (
     <>
       <PageTitle title="Settings">
-        {event && `Championship and TV display belong to ${event.title}.`}
+        {event && `The TV display belongs to ${event.title}.`}
       </PageTitle>
       <LinkTabs
         label="Settings"
@@ -45,13 +39,6 @@ export default async function SettingsPage({
           href: `/admin/settings?tab=${item.key}`,
         }))}
       />
-      {current === "championship" && (
-        <LeaderboardForm
-          key={event!.id}
-          eventId={event!.id}
-          leaderboard={event!.leaderboard}
-        />
-      )}
       {current === "display" && (
         <DisplayForm
           key={event!.id}

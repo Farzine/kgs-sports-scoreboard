@@ -26,7 +26,7 @@ test("pages do not scroll sideways on a phone", async ({ page }) => {
   for (const path of [
     "/",
     "/schedule",
-    "/leaderboard",
+    "/champions",
     "/sports/fifa?competition=fifa-singles&view=bracket",
     "/sports/chess?view=standings",
     "/admin",

@@ -23,6 +23,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["mongoose"],
   experimental: { optimizePackageImports: ["radix-ui"] },
+  // The page had this address until the overall ranking was dropped.
+  redirects: async () => [
+    { source: "/leaderboard", destination: "/champions", permanent: true },
+  ],
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 

@@ -1,18 +1,15 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Emblem } from "@/components/brand/emblem";
 import { Kite } from "@/components/brand/kite";
 import { PageMotion } from "@/components/site/page-motion";
 import { Empty, Section } from "@/components/site/section";
-import { ChampionBanner } from "@/components/sports/champion-banner";
 import { EventBoard } from "@/components/sports/event-board";
 import { MatchGrid } from "@/components/sports/match-card";
 import { Scoreboard } from "@/components/sports/scoreboard";
 import { SportTile } from "@/components/sports/sport-tile";
 import { LiveBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { highlights } from "@/lib/highlights";
 import {
   allMatches,
   liveMatches,
@@ -42,7 +39,7 @@ export default async function Home() {
       </PageMotion>
     );
 
-  const { event, competitions, leaderboard } = snapshot;
+  const { event, competitions } = snapshot;
   const matches = allMatches(competitions);
   const live = liveMatches(matches);
   // The match closest to a final gets the big board.
@@ -51,7 +48,6 @@ export default async function Home() {
     .toSorted((x, y) => weight(y) - weight(x))[0];
   const next = nextMatches(matches).slice(0, 3);
   const recent = recentMatches(matches).slice(0, 3);
-  const best = highlights(competitions);
   const finished = competitions.filter(
     (item) => item.status === "completed",
   ).length;
@@ -62,8 +58,8 @@ export default async function Home() {
       ? live.length
         ? { href: "#live", label: "Watch live" }
         : { href: "/schedule", label: "See what is next" }
-      : event.status === "completed" && leaderboard
-        ? { href: "/leaderboard", label: "See the champions" }
+      : event.status === "completed"
+        ? { href: "/champions", label: "See the champions" }
         : { href: "/schedule", label: "See the schedule" };
 
   return (
@@ -149,21 +145,13 @@ export default async function Home() {
           title={
             finished === competitions.length ? "Champions" : "Who is winning"
           }
+          link={
+            finished
+              ? { href: "/champions", label: "All champions" }
+              : undefined
+          }
         >
           <EventBoard competitions={competitions} timezone={timezone} />
-        </Section>
-      )}
-
-      {leaderboard && leaderboard.length > 0 && (
-        <Section
-          title="Overall ranking"
-          link={{ href: "/leaderboard", label: "Full ranking" }}
-        >
-          <ChampionBanner
-            rows={leaderboard}
-            finished={finished}
-            total={competitions.length}
-          />
         </Section>
       )}
 
@@ -187,36 +175,6 @@ export default async function Home() {
       {recent.length > 0 && (
         <Section title="Latest results">
           <MatchGrid matches={recent} timezone={timezone} short />
-        </Section>
-      )}
-
-      {best.length > 0 && (
-        <Section title="Best of the day">
-          <ul className="grid overflow-hidden rounded-lg border border-border sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
-            {best.map((item) => (
-              <li
-                key={item.sport}
-                data-sport={item.sport}
-                className="group striped flex items-center gap-4 bg-card p-5 outline-1 outline-border"
-              >
-                <Emblem
-                  sport={item.sport}
-                  className="size-14 transition-transform duration-300 group-hover:scale-115 group-hover:-rotate-6"
-                />
-                <span className="min-w-0">
-                  <span className="block score text-4xl text-sport">
-                    {item.value}
-                  </span>
-                  <span className="mt-2 block leading-tight font-semibold">
-                    {item.name}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {item.label}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
         </Section>
       )}
     </PageMotion>
@@ -260,25 +218,28 @@ function Hero({
         ))}
       </div>
       <div className="relative page pb-8 lg:pb-12">
-        <Kite className="absolute! top-3 right-2 -z-10 h-56 w-44 md:top-0 md:right-0 md:z-0 md:h-[27rem] md:w-[20rem] lg:h-[36rem] lg:w-[31rem] xl:right-2 xl:h-[40rem] xl:w-[36rem]" />
-        <div className="pointer-events-none relative z-10 pt-36 md:pt-16 lg:min-h-[27rem] lg:pt-20 xl:min-h-[30rem] xl:pt-24">
-          <h1 className="max-w-[8.5em] sporty text-display break-words">
-            {words.map((word, index) => (
-              <span
-                key={index}
-                className={cn(
-                  "mr-[0.22em] inline-block animate-rise",
-                  // The year stands out when the title has one.
-                  /^\d{4}$/.test(word) && "text-primary",
-                )}
-                style={{ animationDelay: `${index * 0.08}s` }}
-              >
-                {word}
-              </span>
-            ))}
-          </h1>
-          <div className="pointer-events-auto w-fit max-w-full md:max-w-[60%]">
-            {children}
+        <div className="relative">
+          {/* The hill stands on what comes below, or on the end of the band. */}
+          <Kite className="absolute! top-2 right-0 -z-10 aspect-9/10 h-52 md:top-auto md:-right-5 md:-bottom-14 md:z-0 md:h-[25rem] lg:-right-8 lg:-bottom-16 lg:h-[32rem] xl:-right-14 xl:h-[39rem]" />
+          <div className="pointer-events-none relative z-10 pt-44 md:min-h-[24rem] md:pt-14 lg:min-h-[29rem] lg:pt-20 xl:min-h-[34rem] xl:pt-24">
+            <h1 className="max-w-[8.5em] sporty text-display break-words">
+              {words.map((word, index) => (
+                <span
+                  key={index}
+                  className={cn(
+                    "mr-[0.22em] inline-block animate-rise",
+                    // The year stands out when the title has one.
+                    /^\d{4}$/.test(word) && "text-primary",
+                  )}
+                  style={{ animationDelay: `${index * 0.08}s` }}
+                >
+                  {word}
+                </span>
+              ))}
+            </h1>
+            <div className="pointer-events-auto w-fit max-w-full md:max-w-[60%]">
+              {children}
+            </div>
           </div>
         </div>
         {below && <div className="relative z-10 mt-8 lg:mt-10">{below}</div>}

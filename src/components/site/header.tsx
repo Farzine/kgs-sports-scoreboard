@@ -23,26 +23,25 @@ export interface NavSport {
 interface Props {
   sports: NavSport[];
   live: number;
-  leaderboard: boolean;
 }
 
 const TAB =
   "group flex flex-col items-center justify-center gap-1 text-xs font-semibold text-muted-foreground aria-[current]:text-primary data-[state=open]:text-primary";
 
 /** The bar at the top and, on phones and tablets, tabs under the thumb. */
-export function Header({ sports, live, leaderboard }: Props) {
+export function Header({ sports, live }: Props) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const pages = [
     { href: "/schedule", name: "Schedule", icon: CalendarClock },
-    ...(leaderboard
-      ? [{ href: "/leaderboard", name: "Champions", icon: Trophy }]
+    ...(sports.length
+      ? [{ href: "/champions", name: "Champions", icon: Trophy }]
       : []),
   ];
   const current = (href: string) =>
     path === href ? ("page" as const) : undefined;
   const item =
-    "group relative isolate flex items-center gap-2 px-3.5 text-[0.95rem] sporty transition-colors duration-200 xl:px-4.5 hover:text-primary-foreground aria-[current]:text-primary-foreground";
+    "group relative isolate flex items-center gap-2 px-2.5 text-[0.95rem] whitespace-nowrap sporty transition-colors duration-200 xl:px-4.5 hover:text-primary-foreground aria-[current]:text-primary-foreground";
   // A plate in the colour of the sport that shoots up behind the words.
   const plate = (
     <span
@@ -82,7 +81,7 @@ export function Header({ sports, live, leaderboard }: Props) {
                     {plate}
                     <Emblem
                       sport={sport}
-                      className="size-6 transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-140 group-hover:drop-shadow-[0_0_1.5px_rgb(0_0_0/0.9)] group-aria-[current]:scale-125 group-aria-[current]:drop-shadow-[0_0_1.5px_rgb(0_0_0/0.9)]"
+                      className="size-6 transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-140 group-hover:drop-shadow-[0_0_1.5px_rgb(0_0_0/0.9)] group-aria-[current]:scale-125 group-aria-[current]:drop-shadow-[0_0_1.5px_rgb(0_0_0/0.9)] max-xl:hidden"
                     />
                     {name}
                   </QuickLink>

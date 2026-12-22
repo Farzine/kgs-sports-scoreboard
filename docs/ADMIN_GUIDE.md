@@ -27,7 +27,7 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
 
 3. **Competitions.** Create one for every tournament. Choose the sport, the format and the scoring. [Scoring rules](SPORTS_SCORING_RULES.md) explains each setting.
 4. Add the entries, put them in order of strength if you want a seeded draw, then **make the draw**. Entries are fixed after that.
-5. **Schedule, Fill in times** gives every match a time and a place. List all tables or consoles and matches run side by side. Overlaps are shown at the top: someone who plays twice at the same time, or a table that is used twice.
+5. **Schedule, Fill in times** gives every match a time and a place. Times are entered and shown with AM and PM. List all tables or consoles and matches run side by side. Overlaps are shown at the top: someone who plays twice at the same time, or a table that is used twice.
 6. **Publish** each competition. Until then the public cannot see it.
 7. On the Events page, set the status to upcoming and choose **Show on public site**.
 8. **Settings, TV display** decides what the television shows, in which order and for how long. Open `/display` on the television and press the full-screen button. Every screen shows one sport. To keep a television on one sport, click that sport at the bottom, or open for example `/display?sport=chess`.
@@ -74,5 +74,5 @@ The **Audit log** records who changed what, with the values before and after.
 ## After the last match
 
 1. **Results** shows what is left. Settle any tie there.
-2. Press **Confirm results** for each competition. The winners are announced and the championship points are given.
+2. Press **Confirm results** for each competition. The champion then appears on the Champions page and on the home page.
 3. Set the event to **Completed**. It stays on the public site until you show another one.

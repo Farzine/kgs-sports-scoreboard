@@ -1,5 +1,15 @@
 import { expect, it } from "vitest";
-import { formatDay, fromLocalInput, isTimeZone, toLocalInput } from "./time";
+import {
+  formatClock,
+  formatDateTime,
+  formatDay,
+  fromLocalInput,
+  isTimeZone,
+  joinClock,
+  sayClock,
+  splitClock,
+  toLocalInput,
+} from "./time";
 
 it("reads a wall clock time in the event's timezone", () => {
   expect(fromLocalInput("2026-12-30T14:05", "Asia/Dhaka")?.toISOString()).toBe(
@@ -28,4 +38,23 @@ it("rejects anything that is not a date and time", () => {
 
 it("writes a day without shifting it", () => {
   expect(formatDay("2026-12-30")).toBe("Wednesday 30 December 2026");
+});
+
+it.each([
+  ["00:00", "12:00 AM"],
+  ["00:30", "12:30 AM"],
+  ["09:05", "9:05 AM"],
+  ["12:00", "12:00 PM"],
+  ["13:45", "1:45 PM"],
+  ["23:59", "11:59 PM"],
+])("says %s as %s and reads it back", (value, said) => {
+  expect(sayClock(value)).toBe(said);
+  expect(joinClock(splitClock(value))).toBe(value);
+});
+
+it("shows every time with 12 hours in the event's timezone", () => {
+  expect(formatClock("2026-12-30T08:05:00Z", "Asia/Dhaka")).toBe("2:05 PM");
+  expect(formatDateTime("2026-12-30T18:30:00Z", "Asia/Dhaka")).toBe(
+    "31 Dec, 12:30 AM",
+  );
 });

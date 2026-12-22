@@ -27,6 +27,7 @@ const VERBS: Record<string, string> = {
   published: "Published",
   unpublished: "Hidden",
   featured: "Shown on the public site",
+  // Only in old entries: the ranking across competitions is gone.
   leaderboard: "Points",
   display: "TV display",
   team: "Team",

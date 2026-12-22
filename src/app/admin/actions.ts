@@ -102,12 +102,6 @@ export async function deleteEventAction(
   return action(events.eventTargetSchema, input, events.deleteEvent);
 }
 
-export async function updateLeaderboardAction(
-  input: z.input<typeof events.leaderboardSchema>,
-) {
-  return action(events.leaderboardSchema, input, events.updateLeaderboard);
-}
-
 export async function updateDisplayAction(
   input: z.input<typeof events.displaySchema>,
 ) {

@@ -197,8 +197,8 @@ test("runs a time trial from first time to champion", async ({ page }) => {
   await expect(
     page.getByRole("list", { name: "Winners of One lap dash" }),
   ).toContainText("Saif Mahmud");
-  await page.goto("/leaderboard");
+  await page.goto("/champions");
   await expect(
-    page.getByRole("listitem").filter({ hasText: "Saif Mahmud" }).last(),
-  ).toContainText("10");
+    page.getByRole("link").filter({ hasText: "One lap dash" }),
+  ).toContainText("ChampionSaif Mahmud");
 });

@@ -633,7 +633,7 @@ export async function decideTie(
   );
 }
 
-/** Declares the results final. Only now do they earn championship points. */
+/** Declares the results final. Only now is there a champion. */
 export async function confirmResults(
   user: CurrentUser,
   input: z.infer<typeof competitionTargetSchema>,

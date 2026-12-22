@@ -81,7 +81,7 @@ export function ConfirmButton({ id, name }: { id: string; name: string }) {
         run(() => confirmResultsAction({ competitionId: id }), {
           ask: {
             title: `Confirm the results of ${name}?`,
-            body: "The winners are announced and the championship points are given. A later correction takes the confirmation back.",
+            body: "The champion is announced to everyone. A later correction takes the confirmation back.",
             action: "Confirm results",
           },
           success: `${name} is final`,

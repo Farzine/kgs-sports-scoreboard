@@ -35,21 +35,45 @@ export function fromLocalInput(value: string, timeZone: string): Date | null {
   return new Date(guess);
 }
 
+/** A time as people say it: 12 hours, with AM in the morning. */
+export interface Clock {
+  /** 1 to 12. */
+  hour: number;
+  /** Two digits. */
+  minute: string;
+  half: "AM" | "PM";
+}
+
+/** Reads "14:05". */
+export function splitClock(value: string): Clock {
+  const [hour = "0", minute = "00"] = value.split(":");
+  return {
+    hour: Number(hour) % 12 || 12,
+    minute,
+    half: Number(hour) < 12 ? "AM" : "PM",
+  };
+}
+
+/** Writes "14:05" again. */
+export const joinClock = ({ hour, minute, half }: Clock) =>
+  `${String((hour % 12) + (half === "PM" ? 12 : 0)).padStart(2, "0")}:${minute}`;
+
+/** "14:05" becomes "2:05 PM". */
+export function sayClock(value: string) {
+  const { hour, minute, half } = splitClock(value);
+  return `${hour}:${minute} ${half}`;
+}
+
+// Written by hand, because servers and browsers spell AM and PM differently.
 export const formatClock = (date: Date | string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
+  sayClock(toLocalInput(date, timeZone).slice(11));
 
 export const formatDateTime = (date: Date | string, timeZone: string) =>
-  new Intl.DateTimeFormat("en-GB", {
+  `${new Intl.DateTimeFormat("en-GB", {
     timeZone,
     day: "numeric",
     month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
+  }).format(new Date(date))}, ${formatClock(date, timeZone)}`;
 
 /** "2026-12-30" becomes "Wednesday 30 December 2026". */
 export const formatDay = (day: string) =>

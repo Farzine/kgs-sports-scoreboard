@@ -20,6 +20,7 @@ import {
 } from "@/app/admin/actions";
 import { Emblem } from "@/components/brand/emblem";
 import { Button } from "@/components/ui/button";
+import { DateTimeInput } from "@/components/ui/date-time";
 import {
   Checkbox,
   Field,
@@ -185,13 +186,26 @@ export function CompetitionForm({
           label="Where it is played"
           hint="For example Console 1 or the lounge."
         />
-        <Text
-          {...tools}
-          name="startsAt"
+        <Field
           label="Start"
           hint="In the timezone of the event."
-          type="datetime-local"
-        />
+          error={tools.error("startsAt")}
+        >
+          {(props) => (
+            <Controller
+              control={form.control}
+              name="startsAt"
+              render={({ field }) => (
+                <DateTimeInput
+                  {...props}
+                  label="Start"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          )}
+        </Field>
         <Num
           {...tools}
           name="matchMinutes"
@@ -427,10 +441,10 @@ const bind = (
   options?: RegisterOptions<Values, Path<Values>>,
 ) => register(name as Path<Values>, options);
 
-function Text({ hint, type, ...tools }: Named & { type?: string }) {
+function Text({ hint, ...tools }: Named) {
   return (
     <Field label={tools.label} hint={hint} error={tools.error(tools.name)}>
-      {(props) => <Input {...props} {...bind({ ...tools })} type={type} />}
+      {(props) => <Input {...props} {...bind({ ...tools })} />}
     </Field>
   );
 }

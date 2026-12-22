@@ -1,49 +1,75 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageMotion } from "@/components/site/page-motion";
-import { Empty } from "@/components/site/section";
-import { ChampionBanner } from "@/components/sports/champion-banner";
-import { EventBoard } from "@/components/sports/event-board";
-import { Leaderboard, PointsKey } from "@/components/sports/leaderboard";
+import { ChampionCard, OpenEvent } from "@/components/sports/champion-card";
 import { getSnapshot } from "@/server/public";
 
 export const metadata: Metadata = { title: "Champions" };
 
-export default async function LeaderboardPage() {
+/** Who won what: one champion for every event. */
+export default async function ChampionsPage() {
   const snapshot = await getSnapshot();
-  if (!snapshot?.leaderboard) notFound();
-  const { competitions, leaderboard, points, event } = snapshot;
-  const finished = competitions.filter(
-    (item) => item.status === "completed",
-  ).length;
+  if (!snapshot) notFound();
+  const { competitions } = snapshot;
+  const decided = competitions.filter((item) => item.status === "completed");
+  const open = competitions.filter((item) => item.status !== "completed");
   return (
     <PageMotion>
-      <div className="page space-y-14 pt-8 lg:pt-12">
-        <div>
-          <h1 className="mb-6 sporty text-title">Champions</h1>
-          <ChampionBanner
-            rows={leaderboard}
-            finished={finished}
-            total={competitions.length}
-          />
+      <section className="patterned">
+        <div className="page flex flex-wrap items-end justify-between gap-x-12 gap-y-6 pt-8 pb-10 lg:pt-14 lg:pb-14">
+          <h1 className="sporty text-title">Champions</h1>
+          {competitions.length > 0 && (
+            <div className="w-full sm:w-80">
+              <p>
+                <span className="score text-3xl text-champion">
+                  {decided.length}
+                </span>{" "}
+                <span className="text-muted-foreground">
+                  of {competitions.length} events decided
+                </span>
+              </p>
+              <span className="mt-2.5 flex gap-1.5" aria-hidden>
+                {[...decided, ...open].map((item, index) => (
+                  <span
+                    key={item.id}
+                    className={
+                      index < decided.length
+                        ? "h-2 flex-1 -skew-x-[20deg] bg-gold"
+                        : "h-2 flex-1 -skew-x-[20deg] bg-input/60"
+                    }
+                  />
+                ))}
+              </span>
+            </div>
+          )}
         </div>
-        {competitions.length > 0 && (
+      </section>
+      <div className="page space-y-14 pt-8 lg:pt-10">
+        {decided.length > 0 && (
+          <ul className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+            {decided.map((item, index) => (
+              <li
+                key={item.id}
+                className="grid animate-rise lg:last:odd:col-span-2"
+                style={{ animationDelay: `${index * 0.09}s` }}
+              >
+                <ChampionCard competition={item} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {open.length > 0 && (
           <section>
-            <h2 className="mb-5 sporty text-heading">Champion of each event</h2>
-            <EventBoard competitions={competitions} timezone={event.timezone} />
+            <h2 className="mb-5 sporty text-heading">Still to be decided</h2>
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {open.map((item) => (
+                <li key={item.id} className="grid">
+                  <OpenEvent competition={item} />
+                </li>
+              ))}
+            </ul>
           </section>
         )}
-        <section>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-            <h2 className="sporty text-heading">Overall ranking</h2>
-            <PointsKey points={points} />
-          </div>
-          {leaderboard.length ? (
-            <Leaderboard rows={leaderboard} />
-          ) : (
-            <Empty>The first points come with the first champion.</Empty>
-          )}
-        </section>
       </div>
     </PageMotion>
   );

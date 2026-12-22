@@ -24,7 +24,6 @@ erDiagram
 | `status`                       | draft, upcoming, live, completed, archived                              |
 | `featured`                     | Shown on the public site. A unique index allows only one                |
 | `sports`                       | Sports that are switched on                                             |
-| `leaderboard`                  | `enabled`, `mode` (people or departments), `points`                     |
 | `display`                      | TV: `sections`, `seconds`, `message`                                    |
 | `revision`                     | Goes up with every change a spectator could see. `/api/live` returns it |
 
@@ -84,4 +83,6 @@ Times are whole milliseconds.
 
 ## Not stored
 
-Standings, rankings, brackets and championship points. They are counted from the final results each time, so they cannot drift.
+Standings, rankings, brackets and champions. They are counted from the final results each time, so they cannot drift.
+
+Events saved before 23 December 2026 can still hold a `leaderboard` field and a TV section of that name. Both are ignored.

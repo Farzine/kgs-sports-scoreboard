@@ -9,7 +9,7 @@ What the software counts and how it decides. Organisers can change most numbers 
 - A **walkover** gives the win without a score. It adds nothing to goals, games or legs.
 - A **bye** sends a player to the next round without a match.
 - **Correcting** a final result updates everything after it. If the change puts someone else into a match that already has a score, that score has to be cleared. You see the list first and confirm it. If the same player still wins, later matches stay as they are.
-- A competition counts for the championship only after **Confirm results**. A later correction takes the confirmation back.
+- A competition has a champion only after **Confirm results**. A later correction takes the confirmation back.
 
 ### Formats
 
@@ -94,10 +94,8 @@ The same rules apply to ranked rounds in Need for Speed.
 - Tie-breaks: result between them, game difference, point difference, wins.
 - Doubles are entered as pairs and scored in the same way.
 
-## Championship
+## Champions
 
-- Every confirmed competition gives points: champion 10, runner-up 7, third place 5, taking part 1. Whoever gets a medal does not also get the point for taking part. A person who enters a competition more than once gets that point once. A department gets it for every entry.
+- Every competition has its own champion. There are no points across competitions and no overall champion.
+- The champion is shown after **Confirm results**, together with second and third place.
 - Without a match for third place, both losing semi-finalists are third.
-- In ranked rounds, someone who was absent or did not start in the first round gets nothing.
-- Points go to people or to departments. A pair from one department earns that department its points once.
-- Level totals are split by champion titles, then runner-up places, then third places.

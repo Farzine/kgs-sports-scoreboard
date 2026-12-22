@@ -50,17 +50,23 @@ export const DISPLAY_SECTIONS = [
   "next",
   "results",
   "standings",
-  "leaderboard",
   "winners",
 ] as const;
 export type DisplaySection = (typeof DISPLAY_SECTIONS)[number];
+
+/** Drops what this version no longer has. Older events may still name it. */
+export function knownSections(saved: readonly string[]): DisplaySection[] {
+  const known = DISPLAY_SECTIONS.filter((item) => saved.includes(item));
+  return known.length
+    ? known.toSorted((x, y) => saved.indexOf(x) - saved.indexOf(y))
+    : [...DISPLAY_SECTIONS];
+}
 
 export const DISPLAY_SECTION_LABELS: Record<DisplaySection, string> = {
   live: "Live matches",
   next: "Next matches",
   results: "Latest results",
   standings: "Tables and brackets",
-  leaderboard: "Championship table",
   winners: "Winner announcements",
 };
 

@@ -84,66 +84,6 @@ export const flight = (from: Vec, speed: Vec, time: number): Vec => ({
   z: from.z + speed.z * time,
 });
 
-export interface RopePoint extends Vec {
-  /** Where it was one step ago. */
-  px: number;
-  py: number;
-  pz: number;
-}
-
-export const rope = (start: Vec, count: number, gap: number): RopePoint[] =>
-  Array.from({ length: count }, (_, i) => {
-    const y = start.y - i * gap;
-    return { x: start.x, y, z: start.z, px: start.x, py: y, pz: start.z };
-  });
-
-/**
- * One step of a rope that hangs from `start`: gravity pulls it down, the wind
- * takes it along, and the pieces keep their length.
- */
-export function moveRope(
-  points: RopePoint[],
-  start: Vec,
-  gap: number,
-  windAt: (index: number) => Vec,
-  drag: number,
-  dt: number,
-) {
-  const carried = Math.min(1, drag * dt);
-  for (const [index, point] of points.entries()) {
-    const wind = windAt(index);
-    // The speed moves towards that of the air.
-    const step = (now: number, before: number, air: number) =>
-      (now - before) * (1 - carried) + air * dt * carried;
-    const next = {
-      x: point.x + step(point.x, point.px, wind.x),
-      y: point.y + step(point.y, point.py, wind.y) - GRAVITY * dt * dt,
-      z: point.z + step(point.z, point.pz, wind.z),
-    };
-    point.px = point.x;
-    point.py = point.y;
-    point.pz = point.z;
-    Object.assign(point, next);
-  }
-  for (let round = 0; round < 12; round++) {
-    Object.assign(points[0]!, start);
-    for (let i = 1; i < points.length; i++) {
-      const [a, b] = [points[i - 1]!, points[i]!];
-      const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
-      const length = Math.hypot(dx, dy, dz) || gap;
-      const off = (length - gap) / length;
-      // The first point is held, so the second one does all the moving.
-      const share = i === 1 ? 0 : 0.5;
-      a.x += dx * off * share;
-      a.y += dy * off * share;
-      a.z += dz * off * share;
-      b.x -= dx * off * (1 - share);
-      b.y -= dy * off * (1 - share);
-      b.z -= dz * off * (1 - share);
-    }
-  }
-}
-
 /** Cloth: points held together by threads, some of them sewn to a frame. */
 export interface Cloth {
   /** x, y and z of every point, one after the other. */
@@ -272,4 +212,43 @@ export function moveCloth(
         at[b + 2]! -= dz * off;
       }
     }
+}
+
+/**
+ * Where the elbow or knee of a limb is when its end reaches for `to`. The limb
+ * bends towards the direction `bend`. Out of reach it is stretched, so `end`
+ * is where the hand or foot really gets to.
+ */
+export function jointOf(
+  from: Vec,
+  to: Vec,
+  upper: number,
+  lower: number,
+  bend: Vec,
+): { joint: Vec; end: Vec } {
+  const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+  const length = Math.hypot(dx, dy, dz) || 1e-6;
+  const far = Math.min(
+    Math.max(length, Math.abs(upper - lower) + 1e-4),
+    (upper + lower) * 0.999,
+  );
+  const [ux, uy, uz] = [dx / length, dy / length, dz / length];
+  // The part of `bend` that is square to the limb.
+  const along = bend.x * ux + bend.y * uy + bend.z * uz;
+  const [sx, sy, sz] = [
+    bend.x - ux * along,
+    bend.y - uy * along,
+    bend.z - uz * along,
+  ];
+  const wide = Math.hypot(sx, sy, sz) || 1;
+  const down = (upper * upper - lower * lower + far * far) / (2 * far);
+  const out = Math.sqrt(Math.max(0, upper * upper - down * down)) / wide;
+  return {
+    joint: {
+      x: from.x + ux * down + sx * out,
+      y: from.y + uy * down + sy * out,
+      z: from.z + uz * down + sz * out,
+    },
+    end: { x: from.x + ux * far, y: from.y + uy * far, z: from.z + uz * far },
+  };
 }

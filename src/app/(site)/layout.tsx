@@ -32,7 +32,6 @@ export default async function SiteLayout({
           live: live.filter((match) => match.sport === sport).length,
         }))}
         live={live.length}
-        leaderboard={snapshot?.leaderboard != null}
       />
       <main id="content" className="flex-1 pb-20">
         {children}

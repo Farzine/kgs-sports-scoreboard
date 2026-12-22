@@ -95,7 +95,9 @@ test("creates a competition, draws it, schedules it and publishes it", async ({
   await dialog
     .getByLabel("Competition")
     .selectOption({ label: "Lunch cup (4 open)" });
-  await dialog.getByLabel("First match").fill("2026-12-30T13:00");
+  await dialog.getByLabel("First match", { exact: true }).fill("2026-12-30");
+  await dialog.getByLabel("First match, hour").selectOption("1");
+  await dialog.getByLabel("First match, AM or PM").selectOption("PM");
   await dialog.getByLabel("Minutes per match").fill("20");
   await dialog
     .getByLabel("Tables, boards or consoles")
@@ -103,9 +105,7 @@ test("creates a competition, draws it, schedules it and publishes it", async ({
   await dialog.getByRole("button", { name: "Fill in 4 matches" }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole("searchbox").fill("lunch cup");
-  await expect(page.getByRole("listitem").getByLabel(/^Time of/)).toHaveCount(
-    4,
-  );
+  await expect(page.getByRole("group", { name: /^Time of/ })).toHaveCount(4);
 
   // Two matches at the same table and time.
   await page

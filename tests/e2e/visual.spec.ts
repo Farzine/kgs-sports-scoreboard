@@ -58,7 +58,7 @@ const PAGES: [string, string][] = [
   ["nfs-leaderboard", "/sports/nfs?view=standings"],
   ["darts-scoreboard", "/sports/darts?competition=darts-knockdown"],
   ["schedule", "/schedule"],
-  ["leaderboard", "/leaderboard"],
+  ["champions", "/champions"],
   ["admin-dashboard", "/admin"],
   ["admin-schedule", "/admin/schedule"],
   ["admin-participants", "/admin/participants"],

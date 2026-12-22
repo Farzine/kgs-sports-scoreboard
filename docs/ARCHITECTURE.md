@@ -26,13 +26,13 @@ flowchart TB
 
 ## Folders
 
-| Folder                      | Holds                                                                   | May use          |
-| --------------------------- | ----------------------------------------------------------------------- | ---------------- |
-| `src/sports`                | One scoring engine per sport                                            | Nothing else     |
-| `src/tournament`            | Draws, standings, Swiss pairing, cuts, progression, final order, points | `src/sports`     |
-| `src/lib`                   | Time, CSV, constants, form schemas                                      | The two above    |
-| `src/server`                | Database, sign-in, permissions, services, the views that pages read     | Everything above |
-| `src/components`, `src/app` | Interface                                                               | Everything above |
+| Folder                      | Holds                                                               | May use          |
+| --------------------------- | ------------------------------------------------------------------- | ---------------- |
+| `src/sports`                | One scoring engine per sport                                        | Nothing else     |
+| `src/tournament`            | Draws, standings, Swiss pairing, cuts, progression, final order     | `src/sports`     |
+| `src/lib`                   | Time, CSV, constants, form schemas                                  | The two above    |
+| `src/server`                | Database, sign-in, permissions, services, the views that pages read | Everything above |
+| `src/components`, `src/app` | Interface                                                           | Everything above |
 
 `src/sports` and `src/tournament` know no database, no React and no clock. ESLint enforces it. That makes every rule testable in milliseconds.
 
@@ -113,9 +113,9 @@ Phones and tablets have the main links in a bar at the bottom of the screen. The
 
 Pages come in with a React `<ViewTransition>` (`page-motion.tsx`). A new score draws the same page again and moves only the score. All motion is CSS and stops when the visitor asks for less.
 
-A sport page opens at the stage that is being played: tables for groups, a bracket for the knockout. The TV display at `/display` never mixes two sports on one screen, and `/display?sport=chess` stays on one sport.
+A sport page opens at the stage that is being played: tables for groups, a bracket for the knockout. The champions page shows one champion for each competition. There is no ranking across competitions. The TV display at `/display` never mixes two sports on one screen, and `/display?sport=chess` stays on one sport.
 
-The 3D objects are drawn with Three.js on one shared stage (`src/components/brand/three/stage.ts`). Their physics is plain code in `src/lib/physics.ts`, runs in fixed steps and has unit tests. The objects have real measures. Each one runs in a worker (`worker.ts`), because a browser can need seconds to prepare a model it has never seen, and the page must not wait for that. A slow computer gets fewer pixels, not fewer frames. They load after the page, only on screens of 768 px and wider, and not when the visitor asks for less motion or less data. Everyone else sees a picture of the same model.
+The 3D objects are drawn with Three.js on one shared stage (`src/components/brand/three/stage.ts`). Their physics is plain code in `src/lib/physics.ts`, runs in fixed steps and has unit tests. The objects have real measures. The football follows the match ball of the 2026 World Cup: `football-skin.ts` holds the measured outline of one lobe, one band and one seam, and the symmetry of the ball repeats them. The names and logos on the real ball are left out. The kite has the exact outline and colours of the company mark, and `flyer.ts` holds the person who flies it. Each one runs in a worker (`worker.ts`), because a browser can need seconds to prepare a model it has never seen, and the page must not wait for that. A slow computer gets fewer pixels, not fewer frames. They load after the page, only on screens of 768 px and wider, and not when the visitor asks for less motion or less data. Everyone else sees a picture of the same model.
 
 The pictures in `src/assets/sports` are made from the models. After changing a model, run `npx tsx scripts/render-emblems.ts chrome`.
 

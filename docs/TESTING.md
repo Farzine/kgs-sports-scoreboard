@@ -1,10 +1,10 @@
 # Testing
 
-| Level       | Where                    | What it covers                                                                                                          |
-| ----------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Unit        | `src/**/*.test.{ts,tsx}` | Scoring, tie-breaks, draws, Swiss pairing, cuts, progression, points, CSV, the autosave and the forms of the score desk |
-| Integration | `tests/integration/`     | Services on a real MongoDB replica set: sign-in, permissions, simultaneous scores, corrections, resets, public data     |
-| Browser     | `tests/e2e/`             | The production build with a desktop and a phone: setting up, scoring every sport, live updates, TV display              |
+| Level       | Where                    | What it covers                                                                                                         |
+| ----------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `src/**/*.test.{ts,tsx}` | Scoring, tie-breaks, draws, Swiss pairing, cuts, progression, times, CSV, the autosave and the forms of the score desk |
+| Integration | `tests/integration/`     | Services on a real MongoDB replica set: sign-in, permissions, simultaneous scores, corrections, resets, public data    |
+| Browser     | `tests/e2e/`             | The production build with a desktop and a phone: setting up, scoring every sport, live updates, TV display             |
 
 ```bash
 npm run test:unit          # seconds

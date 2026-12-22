@@ -22,7 +22,7 @@ Read `docs/ARCHITECTURE.md` for the full picture. The short version:
 4. Add the score form in `src/components/scoring`, the display in `src/components/sports`, and an emblem.
 5. Extend `scripts/seed-demo.ts` and `docs/SPORTS_SCORING_RULES.md`.
 
-Scheduling, progression, audit, live updates and the leaderboard need no changes. If they seem to, the engine interface is probably being bypassed.
+Scheduling, progression, audit, live updates and the champions page need no changes. If they seem to, the engine interface is probably being bypassed.
 
 ## Before adding a dependency
 

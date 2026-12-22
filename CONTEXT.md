@@ -16,6 +16,7 @@ Read this first. Update it at the end of every milestone.
 | 8   | End-to-end tests, visual review, documentation, final audit | Done  |
 | 9   | Clearer interface: champions, sport colours, TV, 3D objects | Done  |
 | 10  | Real sport colours, new kite, navigation, motion, speed     | Done  |
+| 11  | 2026 match ball, kite with its flyer, champions, AM and PM  | Done  |
 
 ## Where things are
 
@@ -25,14 +26,16 @@ Read this first. Update it at the end of every milestone.
 - `src/components/scoring`: one score form per sport. `draft.ts` holds unsaved scores.
 - `src/components/admin/run.tsx`: `useRun()` calls a Server Action, shows the outcome and asks before scores are cleared.
 - `src/lib/progress.ts` says how far a competition is, who leads and who won. The event cards, the step path and the podium use it.
-- `src/components/brand/three`: one moving 3D object per sport and the kite, run by `worker.ts` away from the page. `src/lib/physics.ts` holds their physics. Their pictures are in `src/assets/sports`.
+- `src/components/brand/three`: one moving 3D object per sport and the kite, run by `worker.ts` away from the page. `src/lib/physics.ts` holds their physics. Their pictures are in `src/assets/sports`. `flyer.ts` is the person with the kite, `football-skin.ts` the print of the 2026 match ball.
 - `src/server/live.ts` hears about new scores from MongoDB. `/api/live/stream` passes them on to open pages, `/api/live` is the safety net.
 - `tests/integration` runs the services against a real replica set. `tests/e2e` runs the production build with demo data.
 
 ## Good to know
 
+- Every competition has its own champion, shown on `/champions`. The ranking across competitions was removed at the user's request in December 2026. Old events may still hold its settings, which are ignored. `/leaderboard` redirects.
+- The time of day is shown with AM and PM. Forms use `DateTimeInput`, because the time field of a browser follows the language of the computer.
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
-- Work happens on the branch `kite-championship`. Milestones 9 and 10 are on `ui-issues`. `main` still holds only the first commit. Commit and push when the user asks.
+- Work happens on the branch `kite-championship`. Milestones 9 and 10 are on `ui-issues`, milestone 11 on `version-3`. `main` still holds only the first commit. Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
 - The demo draw is the same every time. Browser tests rely on some of its matches. A change to `scripts/seed-demo.ts` or to the draws can change who plays whom.
 - An organiser's order for a tie counts only for exactly the players it was made for (`tieDecisions`).

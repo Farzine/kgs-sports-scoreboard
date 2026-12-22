@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DISPLAY_SECTIONS } from "@/lib/constants";
 import * as auth from "@/server/auth";
 import { listAudit } from "@/server/audit";
 import {
@@ -16,7 +17,13 @@ import {
 } from "@/server/events";
 import { subscribe } from "@/server/live";
 import { finalizeMatch, reopenMatch, startMatch } from "@/server/matches";
-import { Attempts, Participants, Sessions, Users } from "@/server/models";
+import {
+  Attempts,
+  Events,
+  Participants,
+  Sessions,
+  Users,
+} from "@/server/models";
 import {
   createParticipant,
   deleteParticipant,
@@ -26,6 +33,7 @@ import {
   updateParticipant,
 } from "@/server/participants";
 import { getRevision, getSnapshot } from "@/server/public";
+import { toId } from "@/server/records";
 import {
   changePassword,
   createUser,
@@ -374,7 +382,29 @@ describe("Public data", () => {
     leave[1]!();
   });
 
-  it("awards championship points only after results are confirmed", async () => {
+  it("still reads events that were saved with the overall ranking", async () => {
+    const eventId = await newEvent();
+    await featureEvent(admin, { eventId });
+    const save = (sections: string[]) =>
+      Events.collection.updateOne(
+        { _id: toId(eventId) },
+        {
+          $set: {
+            leaderboard: { enabled: true },
+            "display.sections": sections,
+          },
+          $inc: { revision: 1 },
+        },
+      );
+    const shown = async () => (await getSnapshot())!.event.display.sections;
+    await save(["winners", "leaderboard", "live"]);
+    expect(await shown()).toEqual(["winners", "live"]);
+    // A television that only showed the ranking shows everything else.
+    await save(["leaderboard"]);
+    expect(await shown()).toEqual([...DISPLAY_SECTIONS]);
+  });
+
+  it("names the champion of an event only after results are confirmed", async () => {
     const eventId = await newEvent();
     const cup = await newCompetition(eventId, "fifa", "knockout", 2);
     await setPublished(admin, { competitionId: cup.id, published: true });
@@ -386,11 +416,15 @@ describe("Public data", () => {
       score: goals(0, 1),
       confirmed: false,
     });
-    expect((await getSnapshot())!.leaderboard).toEqual([]);
+    const shown = async () => (await getSnapshot())!.competitions[0]!;
+    expect((await shown()).status).not.toBe("completed");
     await confirmResults(admin, { competitionId: cup.id });
-    expect((await getSnapshot())!.leaderboard).toMatchObject([
-      { name: "Player 02", points: 10, gold: 1, rank: 1 },
-      { name: "Player 01", points: 7, silver: 1, rank: 2 },
+    const { status, placements, entries } = await shown();
+    const name = (id: string) => entries.find((item) => item.id === id)!.name;
+    expect(status).toBe("completed");
+    expect(placements.map((row) => [row.place, name(row.entryId)])).toEqual([
+      [1, "Player 02"],
+      [2, "Player 01"],
     ]);
   });
 });

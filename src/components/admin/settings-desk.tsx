@@ -10,7 +10,6 @@ import {
   changePasswordAction,
   createUserAction,
   updateDisplayAction,
-  updateLeaderboardAction,
   updateUserAction,
 } from "@/app/admin/actions";
 import { Badge } from "@/components/ui/badge";
@@ -31,84 +30,6 @@ import { OrderList } from "./order-list";
 import { useRun } from "./run";
 
 const card = "max-w-2xl rounded-lg border border-border bg-card p-4 sm:p-6";
-
-export function LeaderboardForm({
-  eventId,
-  leaderboard,
-}: {
-  eventId: string;
-  leaderboard: EventRow["leaderboard"];
-}) {
-  const { run, pending } = useRun();
-  return (
-    <form
-      className={`${card} space-y-5`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const points = (name: string) => Number(data.get(name));
-        void run(
-          () =>
-            updateLeaderboardAction({
-              eventId,
-              enabled: data.get("enabled") === "on",
-              mode: data.get("mode") as "people" | "departments",
-              points: {
-                first: points("first"),
-                second: points("second"),
-                third: points("third"),
-                participation: points("participation"),
-              },
-            }),
-          { success: "Championship settings saved" },
-        );
-      }}
-    >
-      <Checkbox
-        name="enabled"
-        defaultChecked={leaderboard.enabled}
-        label="Show the championship table"
-        hint="It adds up points over all sports, from confirmed results only."
-      />
-      <Field label="Points go to">
-        {(props) => (
-          <Select {...props} name="mode" defaultValue={leaderboard.mode}>
-            <option value="people">People</option>
-            <option value="departments">Departments</option>
-          </Select>
-        )}
-      </Field>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {(
-          [
-            ["first", "Champion"],
-            ["second", "Runner-up"],
-            ["third", "Third place"],
-            ["participation", "Taking part"],
-          ] as const
-        ).map(([name, label]) => (
-          <Field key={name} label={label}>
-            {(props) => (
-              <Input
-                {...props}
-                name={name}
-                type="number"
-                min={0}
-                max={1000}
-                step="any"
-                required
-                defaultValue={leaderboard.points[name]}
-              />
-            )}
-          </Field>
-        ))}
-      </div>
-      <Button type="submit" pending={pending}>
-        Save championship settings
-      </Button>
-    </form>
-  );
-}
 
 export function DisplayForm({
   eventId,
@@ -167,7 +88,7 @@ export function DisplayForm({
       </Field>
       <Field
         label="Message at the bottom (optional)"
-        hint="For example: lunch at 13:00 in the lounge."
+        hint="For example: lunch at 1:00 PM in the lounge."
       >
         {(props) => (
           <Input

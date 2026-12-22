@@ -13,8 +13,7 @@ import type { Sport } from "@/sports";
 
 export interface Scene {
   key: string;
-  /** Null on the one screen that adds all sports up. */
-  sport: Sport | null;
+  sport: Sport;
   title: string;
   content: ReactNode;
 }
@@ -113,7 +112,7 @@ export function Rotator({
   return (
     <div
       data-tv
-      data-page-sport={scene.sport ?? undefined}
+      data-page-sport={scene.sport}
       className="group flex h-dvh flex-col overflow-hidden"
       onKeyDown={(event) => {
         if (event.key === "ArrowRight") go(1);
@@ -125,17 +124,15 @@ export function Rotator({
           aria-hidden
           className="absolute inset-0 -z-10 opacity-60 patterned"
         />
-        {scene.sport && (
-          <Emblem
-            key={scene.sport}
-            sport={scene.sport}
-            large
-            className="size-22 animate-rise"
-          />
-        )}
+        <Emblem
+          key={scene.sport}
+          sport={scene.sport}
+          large
+          className="size-22 animate-rise"
+        />
         <h1 className="flex min-w-0 flex-1 items-center gap-6">
           <span className="sporty text-6xl whitespace-nowrap text-primary">
-            {name ?? "All sports"}
+            {name}
           </span>
           <span className="line-clamp-2 text-3xl leading-tight font-semibold text-balance">
             {scene.title}
@@ -147,7 +144,7 @@ export function Rotator({
       </header>
       <section
         key={scene.key}
-        aria-label={`${name ?? "All sports"}: ${scene.title}`}
+        aria-label={`${name}: ${scene.title}`}
         className="flex min-h-0 flex-1 animate-in flex-col justify-center px-[3vw] py-[2.5vh] duration-500 ease-out fade-in slide-in-from-right-16"
       >
         {scene.content}
