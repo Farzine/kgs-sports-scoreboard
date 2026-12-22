@@ -1,0 +1,183 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Design tokens. Names follow shadcn/ui, so components added with its CLI
+ * pick up this look. Add colours and sizes here, never in a component.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Bottle-green glass: every surface is one step lighter than the last. */
+  --background: #050d04;
+  --card: #0c190a;
+  --popover: #12220f;
+  --secondary: #172a13;
+  --border: #263a20;
+  --input: #55704b;
+
+  --foreground: #f3f7ec;
+  --muted-foreground: #a6b69d;
+
+  /* Lime: actions and winners only. */
+  --primary: #a9cf14;
+  --primary-foreground: #0a1403;
+  --champion: #f2ffbf;
+  --ring: #cbff00;
+
+  /* Red: live and destructive only. */
+  --live: #ff6b66;
+  --destructive: #ff6b66;
+
+  --gold: #f0c04a;
+  --silver: #c9d3da;
+  --bronze: #cf9064;
+
+  /* Overridden by [data-sport]. */
+  --sport: var(--primary);
+}
+
+[data-sport="fifa"] {
+  --sport: #6fe36b;
+}
+[data-sport="chess"] {
+  --sport: #efe0bd;
+}
+[data-sport="nfs"] {
+  --sport: #ffa826;
+}
+[data-sport="darts"] {
+  --sport: #b99eff;
+}
+[data-sport="table-tennis"] {
+  --sport: #5bcfff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-secondary: var(--secondary);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-champion: var(--champion);
+  --color-ring: var(--ring);
+  --color-live: var(--live);
+  --color-destructive: var(--destructive);
+  --color-gold: var(--gold);
+  --color-silver: var(--silver);
+  --color-bronze: var(--bronze);
+  --color-sport: var(--sport);
+
+  --font-sans: var(--font-urbanist), system-ui, sans-serif;
+  --font-score: var(--font-saira), var(--font-urbanist), sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.35;
+  --text-heading: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+  --text-heading--line-height: 1.15;
+  --text-title: clamp(2.25rem, 1.6rem + 2.8vw, 4rem);
+  --text-title--line-height: 1.02;
+  --text-display: clamp(3rem, 1.4rem + 6.6vw, 7.5rem);
+  --text-display--line-height: 0.92;
+
+  --animate-score: score 0.7s ease-out;
+  --animate-live: live 1.6s ease-in-out infinite;
+}
+
+@keyframes score {
+  0% {
+    color: var(--primary);
+    transform: translateY(-0.18em);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scroll-padding-top: 6rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* On the TV display every size follows the screen, from HD to 4K. */
+  html:has([data-tv]) {
+    font-size: clamp(12px, min(1.12vw, 2vh), 60px);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+}
+
+/* Numbers people came to see: narrow, heavy, and never jumping about. */
+@utility score {
+  font-family: var(--font-score);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-stretch: 88%;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@utility page {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    /* Exactly zero, or code that sets a size and measures it reads the old one. */
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

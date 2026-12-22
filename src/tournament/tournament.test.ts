@@ -1,0 +1,952 @@
+import { describe, expect, it } from "vitest";
+import { sports, type Format, type Sport } from "@/sports";
+import {
+  assignGroups,
+  buildKnockout,
+  drawCompetition,
+  drawProblem,
+  groupSlots,
+  roundRobin,
+  seedSlots,
+} from "./draw";
+import { computeRound, cutSize } from "./field";
+import { computeLeaderboard } from "./leaderboard";
+import { computePlacements } from "./placements";
+import { reconcile, settledTies } from "./reconcile";
+import { computeStandings, openTies } from "./standings";
+import {
+  defaultStructure,
+  winnerOf,
+  type CompetitionData,
+  type EntryData,
+  type MatchData,
+  type Source,
+  type Structure,
+} from "./types";
+
+function competition(
+  sport: Sport,
+  format: Format,
+  structure: Partial<Structure> = {},
+  rules: object = {},
+): CompetitionData {
+  const sportModule = sports[sport];
+  return {
+    sport,
+    format,
+    rules: { ...sportModule.defaultRules, ...rules },
+    structure: {
+      ...defaultStructure(sportModule.points, [...sportModule.tiebreakers]),
+      ...structure,
+    },
+    tieDecisions: {},
+  };
+}
+
+const people = (count: number): EntryData[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `p${i + 1}`,
+    seed: i + 1,
+    group: null,
+  }));
+
+/** A small tournament that can be played from a test. */
+class Tournament {
+  matches: MatchData[];
+  entries: EntryData[];
+  last!: ReturnType<typeof reconcile>;
+
+  constructor(
+    readonly config: CompetitionData,
+    count: number,
+  ) {
+    this.entries = people(count);
+    const drawn = drawCompetition(config, this.entries);
+    for (const [group, ids] of drawn.groups)
+      for (const id of ids)
+        this.entries.find((entry) => entry.id === id)!.group = group;
+    this.matches = drawn.matches;
+    this.settle();
+  }
+
+  settle() {
+    this.last = reconcile(this.config, this.entries, this.matches);
+    this.matches = this.last.matches;
+    const again = reconcile(this.config, this.entries, this.matches);
+    expect([again.created, again.changed, again.removed]).toEqual([[], [], []]);
+    return this.last;
+  }
+
+  get(key: string) {
+    const match = this.matches.find((m) => m.key === key);
+    if (!match) throw new Error(`No match ${key}`);
+    return match;
+  }
+
+  sides(key: string) {
+    return this.get(key).sides.map((side) => side.entryId);
+  }
+
+  /** FIFA score. The match is finalised and everything after it updated. */
+  play(key: string, a: number, b: number) {
+    const match = this.get(key);
+    match.score = { goals: { a, b }, extra: null, pens: null };
+    match.status = "completed";
+    match.result = {
+      type: "played",
+      outcome: a === b ? "draw" : a > b ? "a" : "b",
+    };
+    return this.settle();
+  }
+
+  reopen(key: string) {
+    const match = this.get(key);
+    match.status = "live";
+    match.result = null;
+    return this.settle();
+  }
+
+  playField(key: string, scores: Record<string, number | null>) {
+    const match = this.get(key);
+    for (const slot of match.field) {
+      const value = scores[slot.entryId];
+      slot.data =
+        value == null
+          ? { turns: [], absent: true }
+          : { turns: [value], absent: false };
+      slot.version++;
+    }
+    match.status = "completed";
+    match.result = { type: "played", outcome: null };
+    return this.settle();
+  }
+
+  placements() {
+    return computePlacements(this.config, this.entries, this.matches);
+  }
+}
+
+describe("Round robin", () => {
+  it.each([2, 3, 4, 5, 8, 9])("pairs everyone once with %i players", (n) => {
+    const ids = people(n).map((p) => p.id);
+    const rounds = roundRobin(ids);
+    const met = rounds.flat().map((pair) => pair.toSorted().join("-"));
+    expect(new Set(met).size).toBe((n * (n - 1)) / 2);
+    expect(met).toHaveLength((n * (n - 1)) / 2);
+    for (const pairs of rounds)
+      expect(new Set(pairs.flat()).size).toBe(pairs.length * 2);
+  });
+
+  it("plays everyone twice with sides swapped", () => {
+    const pairs = roundRobin(["x", "y", "z"], true)
+      .flat()
+      .map((pair) => pair.join("-"));
+    expect(new Set(pairs).size).toBe(6);
+  });
+});
+
+describe("Draw", () => {
+  it("snakes seeds through the groups", () => {
+    const groups = assignGroups(
+      people(8).map((p) => p.id),
+      4,
+    );
+    expect(groups.get("A")).toEqual(["p1", "p8"]);
+    expect(groups.get("D")).toEqual(["p4", "p5"]);
+  });
+
+  it.each([2, 3, 5, 6, 7, 8, 11, 16, 17])(
+    "gives byes to the best seeds with %i entries",
+    (n) => {
+      const slots = seedSlots(
+        people(n).map((p): Source => ({ type: "entry", entryId: p.id })),
+      );
+      const byes = slots.filter((slot) => slot.type === "bye").length;
+      expect(Math.log2(slots.length) % 1).toBe(0);
+      expect(slots.length - byes).toBe(n);
+      for (let i = 0; i < slots.length; i += 2) {
+        const pair = [slots[i]!, slots[i + 1]!];
+        expect(pair.filter((slot) => slot.type === "bye").length).toBeLessThan(
+          2,
+        );
+        const bye = pair.some((slot) => slot.type === "bye");
+        const player = pair.find((slot) => slot.type === "entry");
+        if (bye && player?.type === "entry")
+          expect(Number(player.entryId.slice(1))).toBeLessThanOrEqual(byes);
+      }
+    },
+  );
+
+  it("keeps the World Cup order for eight groups", () => {
+    const slots = groupSlots(8, 2).map((slot) =>
+      slot.type === "group" ? `${slot.place}${slot.group}` : "bye",
+    );
+    expect(slots.slice(0, 4)).toEqual(["1A", "2B", "1C", "2D"]);
+    expect(slots.slice(8, 12)).toEqual(["1B", "2A", "1D", "2C"]);
+  });
+
+  it.each([
+    [2, 2],
+    [3, 2],
+    [4, 2],
+    [5, 2],
+    [6, 2],
+    [8, 2],
+    [2, 4],
+    [4, 4],
+    [3, 3],
+    [6, 1],
+  ])("keeps group mates apart in round one: %i groups, %i through", (g, q) => {
+    const slots = groupSlots(g, q);
+    const names = slots
+      .filter((slot) => slot.type === "group")
+      .map((slot) =>
+        slot.type === "group" ? `${slot.group}${slot.place}` : "",
+      );
+    expect(new Set(names).size).toBe(g * q);
+    for (let i = 0; i < slots.length; i += 2) {
+      const [x, y] = [slots[i]!, slots[i + 1]!];
+      if (x.type === "group" && y.type === "group")
+        expect(x.group).not.toBe(y.group);
+    }
+  });
+
+  it.each(Array.from({ length: 15 }, (_, index) => index + 2))(
+    "lets the best two of a group meet again only in the final: %i groups",
+    (groups) => {
+      const slots = groupSlots(groups, 2);
+      const half = (from: number) =>
+        slots
+          .slice(from, from + slots.length / 2)
+          .flatMap((slot) => (slot.type === "group" ? [slot.group] : []));
+      for (const mates of [half(0), half(slots.length / 2)])
+        expect(new Set(mates).size).toBe(mates.length);
+    },
+  );
+
+  it("limits Swiss rounds to what can be paired without repeats", () => {
+    const swiss = (swissRounds: number) =>
+      competition("chess", "swiss", { swissRounds });
+    expect(drawProblem(swiss(3), 6)).toBeNull();
+    expect(drawProblem(swiss(4), 6)).toMatch(/round robin/);
+  });
+
+  it("explains why a draw is impossible", () => {
+    const groups = competition("fifa", "groups_knockout");
+    expect(drawProblem(groups, 1)).toMatch(/at least two/);
+    expect(drawProblem(groups, 7)).toMatch(/not enough for 4 groups/);
+    expect(drawProblem(groups, 8)).toBeNull();
+    expect(
+      drawProblem(
+        {
+          ...groups,
+          structure: { ...groups.structure, qualifiersPerGroup: 3 },
+        },
+        8,
+      ),
+    ).toMatch(/3 go through/);
+  });
+});
+
+describe("Knockout progression", () => {
+  const cup = (n = 4, structure: Partial<Structure> = {}) =>
+    new Tournament(competition("fifa", "knockout", structure), n);
+
+  it("moves winners to the final and losers to the third-place match", () => {
+    const t = cup();
+    t.play("KO-R1-M1", 2, 0); // p1 beats p4
+    t.play("KO-R1-M2", 0, 1); // p3 beats p2
+    expect(t.sides("KO-R2-M1")).toEqual(["p1", "p3"]);
+    expect(t.sides("KO-3RD")).toEqual(["p4", "p2"]);
+  });
+
+  it("gives podium places once every match is finished", () => {
+    const t = cup();
+    t.play("KO-R1-M1", 2, 0);
+    t.play("KO-R1-M2", 0, 1);
+    t.play("KO-R2-M1", 0, 3);
+    expect(t.placements().complete).toBe(false);
+    t.play("KO-3RD", 1, 0);
+    expect(t.placements()).toEqual({
+      complete: true,
+      placements: [
+        { entryId: "p3", place: 1 },
+        { entryId: "p1", place: 2 },
+        { entryId: "p4", place: 3 },
+        { entryId: "p2", place: 4 },
+      ],
+    });
+  });
+
+  it("shares third place when there is no third-place match", () => {
+    const t = cup(4, { thirdPlace: false });
+    t.play("KO-R1-M1", 1, 0);
+    t.play("KO-R1-M2", 1, 0);
+    t.play("KO-R2-M1", 1, 0);
+    const third = t.placements().placements.filter((p) => p.place === 3);
+    expect(third).toHaveLength(2);
+  });
+
+  it("sends byes through without a match", () => {
+    const t = cup(3);
+    const bye = t.matches.find((match) => match.result?.type === "bye")!;
+    expect(winnerOf(bye)).toBe("p1");
+    expect(t.get("KO-R2-M1").sides[0]!.entryId).toBe("p1");
+    t.play("KO-R1-M2", 1, 0);
+    // The only losing semi-finalist takes third place unopposed.
+    expect(t.get("KO-3RD").result?.type).toBe("bye");
+    expect(winnerOf(t.get("KO-3RD"))).toBe("p3");
+  });
+
+  it.each([2, 3, 5, 6, 7, 9, 12, 16])("crowns a champion from %i", (n) => {
+    const t = cup(n);
+    for (let guard = 0; guard < 40; guard++) {
+      const next = t.matches.find(
+        (match) =>
+          match.status === "scheduled" &&
+          match.sides.every((side) => side.entryId),
+      );
+      if (!next) break;
+      t.play(next.key, 1, 0);
+    }
+    const { complete, placements } = t.placements();
+    expect(complete).toBe(true);
+    expect(placements).toHaveLength(n);
+    expect(placements.filter((p) => p.place === 1)).toHaveLength(1);
+  });
+
+  it("changes nothing downstream when a correction keeps the winner", () => {
+    const t = cup();
+    t.play("KO-R1-M1", 2, 0);
+    t.play("KO-R1-M2", 0, 1);
+    t.play("KO-R2-M1", 1, 0);
+    const result = t.play("KO-R1-M1", 5, 0);
+    expect(result.discards).toEqual([]);
+    expect(t.get("KO-R2-M1").status).toBe("completed");
+  });
+
+  it("repairs every later round when a correction changes the winner", () => {
+    const t = cup(8);
+    ["M1", "M2", "M3", "M4"].forEach((m) => t.play(`KO-R1-${m}`, 1, 0));
+    ["M1", "M2"].forEach((m) => t.play(`KO-R2-${m}`, 1, 0));
+    t.play("KO-R3-M1", 1, 0);
+    expect(winnerOf(t.get("KO-R3-M1"))).toBe("p1");
+
+    const result = t.play("KO-R1-M1", 0, 1);
+    expect(result.discards.toSorted()).toEqual(["KO-R2-M1", "KO-R3-M1"]);
+    expect(t.sides("KO-R2-M1")[0]).toBe("p8");
+    expect(t.get("KO-R2-M1").score).toBeNull();
+    expect(t.sides("KO-R3-M1")[0]).toBeNull();
+    // The other half of the bracket is untouched.
+    expect(t.get("KO-R2-M2").status).toBe("completed");
+  });
+
+  it("empties later slots when a match is reopened", () => {
+    const t = cup();
+    t.play("KO-R1-M1", 1, 0);
+    const result = t.reopen("KO-R1-M1");
+    expect(result.discards).toEqual([]);
+    expect(t.sides("KO-R2-M1")).toEqual([null, null]);
+  });
+
+  it("does not finish a match by itself when the same result is sent twice", () => {
+    const t = cup();
+    t.play("KO-R1-M1", 1, 0);
+    const again = t.play("KO-R1-M1", 1, 0);
+    expect(again.changed).toEqual([]);
+  });
+});
+
+describe("Groups and knockout", () => {
+  const config = competition("fifa", "groups_knockout", {
+    groupCount: 2,
+    qualifiersPerGroup: 2,
+  });
+
+  function playGroups(t: Tournament) {
+    // The better seed always wins, by more goals the bigger the gap.
+    for (const match of t.matches.filter((m) => m.stage === "group")) {
+      const [a, b] = t.sides(match.key).map((id) => Number(id!.slice(1)));
+      t.play(match.key, a! < b! ? b! - a! : 0, a! < b! ? 0 : a! - b!);
+    }
+  }
+
+  it("fills a knockout place only when its whole group is finished", () => {
+    const t = new Tournament(config, 8);
+    const groupA = t.matches.filter((match) => match.group === "A");
+    groupA.slice(0, -1).forEach((match) => t.play(match.key, 1, 0));
+    expect(t.sides("KO-R1-M1")).toEqual([null, null]);
+  });
+
+  it("seeds 1A v 2B and 1B v 2A", () => {
+    const t = new Tournament(config, 8);
+    playGroups(t);
+    expect(t.sides("KO-R1-M1")).toEqual(["p1", "p3"]);
+    expect(t.sides("KO-R1-M2")).toEqual(["p2", "p4"]);
+  });
+
+  it("repairs the knockout when a group result is corrected", () => {
+    const t = new Tournament(config, 8);
+    playGroups(t);
+    t.play("KO-R1-M1", 1, 0);
+    // p1 now loses every group match.
+    let discards: string[] = [];
+    for (const match of t.matches.filter((m) => m.group === "A")) {
+      const at = t.sides(match.key).indexOf("p1");
+      if (at !== -1) {
+        const result = t.play(match.key, at ? 9 : 0, at ? 0 : 9);
+        discards = [...discards, ...result.discards];
+      }
+    }
+    expect(discards).toEqual(["KO-R1-M1"]);
+    expect(t.sides("KO-R1-M1")[0]).not.toBe("p1");
+  });
+
+  it("stops at a complete tie until an organiser decides", () => {
+    const t = new Tournament(config, 8);
+    t.matches
+      .filter((match) => match.group === "A")
+      .forEach((match) => t.play(match.key, 0, 0));
+    expect(t.last.ties).toEqual([
+      expect.objectContaining({ key: "group:A", label: "Group A" }),
+    ]);
+    expect(t.sides("KO-R1-M1")[0]).toBeNull();
+
+    const [tie] = t.last.ties;
+    t.config.tieDecisions["group:A"] = [tie!.entryIds.toReversed()];
+    t.settle();
+    expect(t.last.ties).toEqual([]);
+    expect(t.sides("KO-R1-M1")[0]).toBe(tie!.entryIds.at(-1));
+    delete t.config.tieDecisions["group:A"];
+  });
+});
+
+describe("Standings", () => {
+  const league = (structure: Partial<Structure> = {}) =>
+    new Tournament(competition("fifa", "round_robin", structure), 4);
+  const table = (t: Tournament) =>
+    computeStandings(
+      t.config,
+      t.entries.map((entry) => entry.id),
+      t.matches,
+      "group:A",
+    );
+  function result(t: Tournament, a: string, b: string, x: number, y: number) {
+    const match = t.matches.find((m) => {
+      const ids = m.sides.map((side) => side.entryId);
+      return ids.includes(a) && ids.includes(b);
+    })!;
+    if (match.sides[0]!.entryId === a) t.play(match.key, x, y);
+    else t.play(match.key, y, x);
+  }
+
+  it("counts results, goals and points", () => {
+    const t = league();
+    result(t, "p1", "p2", 3, 1);
+    result(t, "p1", "p3", 2, 2);
+    expect(table(t)[0]).toMatchObject({
+      entryId: "p1",
+      played: 2,
+      won: 1,
+      drawn: 1,
+      lost: 0,
+      scored: 5,
+      conceded: 3,
+      points: 4,
+    });
+  });
+
+  it("ignores matches that are still being played", () => {
+    const t = league();
+    const match = t.matches[0]!;
+    match.status = "live";
+    match.score = { goals: { a: 5, b: 0 }, extra: null, pens: null };
+    expect(table(t).every((row) => row.played === 0)).toBe(true);
+  });
+
+  it("applies tie-breaks in the configured order", () => {
+    const play = (tiebreakers: Structure["tiebreakers"]) => {
+      const t = league({ tiebreakers });
+      result(t, "p1", "p2", 1, 0); // p1 beat p2
+      result(t, "p1", "p3", 0, 1);
+      result(t, "p2", "p3", 5, 0);
+      result(t, "p1", "p4", 1, 0);
+      result(t, "p2", "p4", 1, 0);
+      result(t, "p3", "p4", 0, 3);
+      return table(t).map((row) => row.entryId);
+    };
+    expect(play(["difference"]).slice(0, 2)).toEqual(["p2", "p1"]);
+    expect(play(["headToHead"]).slice(0, 2)).toEqual(["p1", "p2"]);
+  });
+
+  it("compares the direct results again among those they leave level", () => {
+    const t = new Tournament(
+      competition("fifa", "round_robin", {
+        tiebreakers: ["headToHead", "difference"],
+      }),
+      6,
+    );
+    const beaten = {
+      p1: ["p2", "p3", "p6"],
+      p2: ["p3", "p4", "p6"],
+      p3: ["p4", "p5", "p6"],
+      p4: ["p1", "p5", "p6"],
+      p5: ["p1", "p2"],
+      p6: ["p5"],
+    };
+    // Four players have three wins. p2 has by far the best difference.
+    for (const [winner, losers] of Object.entries(beaten))
+      for (const loser of losers)
+        result(t, winner, loser, winner === "p2" ? 9 : 1, 0);
+    const order = table(t).map((row) => row.entryId);
+    expect(order).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+  });
+
+  it("uses a decision only for the players it was made for", () => {
+    const t = league({ tiebreakers: [] });
+    result(t, "p1", "p2", 1, 1);
+    result(t, "p3", "p4", 1, 1);
+    for (const [a, b] of [
+      ["p1", "p3"],
+      ["p1", "p4"],
+      ["p2", "p3"],
+      ["p2", "p4"],
+    ])
+      result(t, a!, b!, 1, 0);
+    t.config.tieDecisions["group:A"] = [
+      ["p2", "p1"],
+      ["p4", "p3"],
+    ];
+    expect(table(t).map((row) => row.entryId)).toEqual([
+      "p2",
+      "p1",
+      "p4",
+      "p3",
+    ]);
+    expect(settledTies(t.config, t.entries, t.matches)).toEqual([
+      { key: "group:A", label: "Final table", entryIds: ["p2", "p1"] },
+      { key: "group:A", label: "Final table", entryIds: ["p4", "p3"] },
+    ]);
+    // Now p2 and p3 are level, which nobody has decided.
+    result(t, "p2", "p3", 0, 1);
+    expect(t.last.ties.map((tie) => tie.entryIds.toSorted())).toEqual([
+      ["p2", "p3"],
+    ]);
+    expect(settledTies(t.config, t.entries, t.matches)).toEqual([]);
+  });
+
+  it("shares a rank when nothing separates two entries", () => {
+    const t = league();
+    t.matches.forEach((match) => t.play(match.key, 1, 1));
+    const rows = table(t);
+    expect(rows.map((row) => row.rank)).toEqual([1, 1, 1, 1]);
+    expect(openTies(rows, 3)).toHaveLength(1);
+    expect(t.placements().complete).toBe(false);
+  });
+});
+
+describe("Swiss", () => {
+  const swiss = (n: number, swissRounds = 4) =>
+    new Tournament(competition("chess", "swiss", { swissRounds }), n);
+
+  function finish(t: Tournament, key: string, outcome: "a" | "b" | "draw") {
+    const match = t.get(key);
+    match.status = "completed";
+    match.result = { type: "played", outcome };
+    match.score = { white: "a" };
+    return t.settle();
+  }
+  const open = (t: Tournament) =>
+    t.matches.filter((match) => match.status !== "completed");
+
+  it.each([4, 6, 7, 9, 10, 13])(
+    "never repeats a pairing or a bye with %i players",
+    (n) => {
+      const rounds = Math.min(4, Math.floor(n / 2));
+      const t = swiss(n, rounds);
+      let turn = 0;
+      while (open(t).length)
+        finish(t, open(t)[0]!.key, (["a", "b", "draw"] as const)[turn++ % 3]!);
+
+      const met = new Set<string>();
+      const byes = new Set<string>();
+      for (let round = 1; round <= rounds; round++) {
+        const list = t.matches.filter((match) => match.round === round);
+        const present = list.flatMap((match) =>
+          match.sides.map((side) => side.entryId).filter(Boolean),
+        );
+        expect(new Set(present).size).toBe(n);
+        for (const match of list) {
+          const ids = match.sides.map((side) => side.entryId);
+          if (match.result?.type === "bye") {
+            expect(byes.has(ids[0]!)).toBe(false);
+            byes.add(ids[0]!);
+          } else {
+            const pair = ids.toSorted().join("-");
+            expect(met.has(pair)).toBe(false);
+            met.add(pair);
+          }
+        }
+      }
+    },
+  );
+
+  it("pairs the next round only when the current one is finished", () => {
+    const t = swiss(4, 3);
+    finish(t, "SW-R1-M1", "a");
+    expect(t.matches.every((match) => match.round === 1)).toBe(true);
+    finish(t, "SW-R1-M2", "a");
+    expect(t.matches.filter((match) => match.round === 2)).toHaveLength(2);
+  });
+
+  it("pairs again after a correction until the next round has started", () => {
+    const t = swiss(4, 3);
+    finish(t, "SW-R1-M1", "a");
+    finish(t, "SW-R1-M2", "a");
+    const before = t.sides("SW-R2-M1");
+    finish(t, "SW-R1-M1", "b");
+    expect(t.sides("SW-R2-M1")).not.toEqual(before);
+
+    const started = t.get("SW-R2-M1");
+    started.status = "live";
+    const stands = t.sides("SW-R2-M1");
+    finish(t, "SW-R1-M1", "a");
+    expect(t.sides("SW-R2-M1")).toEqual(stands);
+    expect(t.last.discards).toEqual([]);
+  });
+
+  it("remembers that the colours were swapped at the board", () => {
+    const t = swiss(4, 2);
+    const [white] = t.sides("SW-R1-M1");
+    t.get("SW-R1-M1").score = { white: "b" };
+    const match = t.get("SW-R1-M1");
+    match.status = "completed";
+    match.result = { type: "played", outcome: "a" };
+    t.settle();
+    finish(t, "SW-R1-M2", "b");
+    // Both winners had black, so the higher seed gets white now.
+    expect(t.sides("SW-R2-M1")[0]).toBe(white);
+  });
+
+  it("gives a point for a bye", () => {
+    const t = swiss(3, 2);
+    const bye = t.matches.find((match) => match.result?.type === "bye")!;
+    const rows = computeStandings(
+      t.config,
+      t.entries.map((entry) => entry.id),
+      t.matches,
+      "swiss",
+    );
+    const row = rows.find((r) => r.entryId === bye.sides[0]!.entryId)!;
+    expect(row).toMatchObject({ points: 1, played: 0, won: 0 });
+  });
+});
+
+describe("Ranked rounds", () => {
+  const darts = (structure: Partial<Structure> = {}) =>
+    competition(
+      "darts",
+      "rounds",
+      { finalSize: 3, ...structure },
+      { turns: 1, countback: false },
+    );
+
+  it("cuts to the top half, rounded up", () => {
+    expect(cutSize(darts(), 46)).toBe(23);
+    expect(cutSize(darts(), 7)).toBe(4);
+    expect(cutSize(darts(), 3)).toBe(0);
+    expect(cutSize(darts({ cut: { mode: "count", value: 8 } }), 20)).toBe(8);
+    // The eight who got through play the final, not another cut to seven.
+    expect(cutSize(darts({ cut: { mode: "count", value: 8 } }), 8)).toBe(0);
+    expect(cutSize(darts({ cut: { mode: "count", value: 8 } }), 9)).toBe(8);
+    expect(cutSize(darts({ cut: { mode: "none" } }), 20)).toBe(0);
+  });
+
+  it("starts the next round with the qualifiers only", () => {
+    const t = new Tournament(darts(), 6);
+    t.playField("RD-R1-H1-T1", {
+      p1: 10,
+      p2: 50,
+      p3: 30,
+      p4: 40,
+      p5: 5,
+      p6: 1,
+    });
+    const next = t.get("RD-R2-H1-T1").field.map((slot) => slot.entryId);
+    expect(next.toSorted()).toEqual(["p2", "p3", "p4"]);
+  });
+
+  it("lets everyone tied on the cut line through", () => {
+    const t = new Tournament(darts(), 6);
+    t.playField("RD-R1-H1-T1", {
+      p1: 50,
+      p2: 40,
+      p3: 30,
+      p4: 30,
+      p5: 30,
+      p6: 1,
+    });
+    const next = t.get("RD-R2-H1-T1").field.map((slot) => slot.entryId);
+    expect(next).toHaveLength(5);
+    expect(new Set(next).size).toBe(5);
+  });
+
+  it("waits for a decider when the competition asks for one", () => {
+    const t = new Tournament(darts({ cutTies: "decider" }), 6);
+    t.playField("RD-R1-H1-T1", {
+      p1: 50,
+      p2: 40,
+      p3: 30,
+      p4: 30,
+      p5: 2,
+      p6: 1,
+    });
+    expect(t.last.ties).toEqual([
+      { key: "round:1", label: "Round 1", entryIds: ["p3", "p4"] },
+    ]);
+    expect(t.matches).toHaveLength(1);
+
+    t.config.tieDecisions["round:1"] = [["p4", "p3"]];
+    t.settle();
+    const next = t.get("RD-R2-H1-T1").field.map((slot) => slot.entryId);
+    expect(next.toSorted()).toEqual(["p1", "p2", "p4"]);
+  });
+
+  it("asks again when a correction adds someone to a settled tie", () => {
+    const t = new Tournament(
+      darts({
+        cut: { mode: "count", value: 2 },
+        finalSize: 2,
+        cutTies: "decider",
+      }),
+      4,
+    );
+    const scores = { p1: 90, p2: 50, p3: 50, p4: 40 };
+    t.config.tieDecisions["round:1"] = [["p2", "p3"]];
+    t.playField("RD-R1-H1-T1", scores);
+    expect(t.matches).toHaveLength(2);
+    t.playField("RD-R1-H1-T1", { ...scores, p4: 50 });
+    expect(t.last.ties[0]!.entryIds.toSorted()).toEqual(["p2", "p3", "p4"]);
+    expect(t.matches).toHaveLength(1);
+  });
+
+  it("treats a round that only one player survives as the final", () => {
+    const t = new Tournament(darts({ cut: { mode: "percent", value: 20 } }), 5);
+    t.playField("RD-R1-H1-T1", { p1: 50, p2: 40, p3: 40, p4: 30, p5: 20 });
+    expect(t.last.ties[0]!.entryIds.toSorted()).toEqual(["p2", "p3"]);
+    expect(t.placements().complete).toBe(false);
+    t.config.tieDecisions["round:1"] = [["p3", "p2"]];
+    t.settle();
+    expect(t.matches).toHaveLength(1);
+    expect(t.placements().placements.slice(0, 3)).toEqual([
+      { entryId: "p1", place: 1 },
+      { entryId: "p3", place: 2 },
+      { entryId: "p2", place: 3 },
+    ]);
+  });
+
+  it("ends with the round in which only one driver gets a time", () => {
+    const t = new Tournament(competition("nfs", "rounds"), 8);
+    const run = { penaltyMs: 0, bestLapMs: null, vehicle: "" };
+    const match = t.get("RD-R1-H1-T1");
+    for (const slot of match.field)
+      slot.data =
+        slot.entryId === "p5"
+          ? { ...run, status: "finished", timeMs: 90_000 }
+          : { ...run, status: "dnf", timeMs: null };
+    match.status = "completed";
+    match.result = { type: "played", outcome: null };
+    t.settle();
+    expect(t.matches).toHaveLength(1);
+    expect(computeRound(t.config, 1, t.matches)).toMatchObject({ final: true });
+    // Seven people cannot all be second.
+    expect(t.last.ties[0]!.entryIds).toHaveLength(7);
+    expect(t.placements().complete).toBe(false);
+  });
+
+  it("has no champion when nobody in the final has a result", () => {
+    const t = new Tournament(darts(), 6);
+    const none = { p1: null, p2: null, p3: null };
+    t.playField("RD-R1-H1-T1", { p1: 9, p2: 8, p3: 7, p4: 3, p5: 2, p6: 1 });
+    t.playField("RD-R2-H1-T1", none);
+    expect(t.placements()).toEqual({ complete: false, placements: [] });
+    // One result is enough for a champion. The others still share second place.
+    t.playField("RD-R2-H1-T1", { ...none, p2: 1 });
+    expect(t.last.ties[0]!.entryIds.toSorted()).toEqual(["p1", "p3"]);
+    t.config.tieDecisions["round:2"] = [["p3", "p1"]];
+    t.settle();
+    expect(t.placements().placements[0]).toEqual({ entryId: "p2", place: 1 });
+    expect(t.placements().complete).toBe(true);
+  });
+
+  it("never sends an absent player through", () => {
+    const t = new Tournament(darts(), 6);
+    t.playField("RD-R1-H1-T1", {
+      p1: 5,
+      p2: 4,
+      p3: null,
+      p4: null,
+      p5: null,
+      p6: null,
+    });
+    const next = t.get("RD-R2-H1-T1").field.map((slot) => slot.entryId);
+    expect(next.toSorted()).toEqual(["p1", "p2"]);
+  });
+
+  it("keeps the next round when a correction leaves the same qualifiers", () => {
+    const t = new Tournament(darts(), 6);
+    const scores = { p1: 10, p2: 50, p3: 30, p4: 40, p5: 5, p6: 1 };
+    t.playField("RD-R1-H1-T1", scores);
+    t.playField("RD-R2-H1-T1", { p2: 1, p3: 2, p4: 3 });
+    expect(t.playField("RD-R1-H1-T1", { ...scores, p2: 45 }).discards).toEqual(
+      [],
+    );
+    expect(t.playField("RD-R1-H1-T1", { ...scores, p1: 99 }).discards).toEqual([
+      "RD-R2-H1-T1",
+    ]);
+    expect(t.get("RD-R2-H1-T1").status).toBe("scheduled");
+  });
+
+  it("orders everyone by the round they reached, then by score", () => {
+    const t = new Tournament(darts(), 6);
+    t.playField("RD-R1-H1-T1", {
+      p1: 10,
+      p2: 50,
+      p3: 30,
+      p4: 40,
+      p5: 5,
+      p6: null,
+    });
+    t.playField("RD-R2-H1-T1", { p2: 1, p3: 2, p4: 3 });
+    expect(t.placements()).toEqual({
+      complete: true,
+      placements: [
+        { entryId: "p4", place: 1 },
+        { entryId: "p3", place: 2 },
+        { entryId: "p2", place: 3 },
+        { entryId: "p1", place: 4 },
+        { entryId: "p5", place: 5 },
+      ],
+    });
+  });
+
+  it("asks for a decision when the final has a level podium", () => {
+    const t = new Tournament(darts(), 3);
+    t.playField("RD-R1-H1-T1", { p1: 9, p2: 9, p3: 1 });
+    expect(t.last.ties[0]!.entryIds.toSorted()).toEqual(["p1", "p2"]);
+    expect(t.placements().complete).toBe(false);
+  });
+
+  it("splits entries over heats and repeats them for every run", () => {
+    const t = new Tournament(
+      competition("nfs", "rounds", {
+        heatSize: 4,
+        runs: 2,
+        cut: { mode: "none" },
+      }),
+      10,
+    );
+    expect(t.matches).toHaveLength(6);
+    const firstRun = t.matches
+      .slice(0, 3)
+      .flatMap((match) => match.field.map((slot) => slot.entryId));
+    expect(new Set(firstRun).size).toBe(10);
+    expect(Math.max(...t.matches.map((m) => m.field.length))).toBe(4);
+    expect(computeRound(t.config, 1, t.matches).rows).toHaveLength(10);
+  });
+});
+
+describe("Championship leaderboard", () => {
+  const scheme = { first: 10, second: 7, third: 5, participation: 1 };
+  const members = new Map([
+    ["e1", ["ann"]],
+    ["e2", ["bob", "cem"]],
+    ["e3", ["dia"]],
+    ["e4", ["ann"]],
+  ]);
+
+  it("adds points and medals over competitions", () => {
+    const rows = computeLeaderboard({
+      mode: "people",
+      scheme,
+      competitions: [
+        {
+          id: "x",
+          members,
+          placements: [
+            { entryId: "e1", place: 1 },
+            { entryId: "e2", place: 2 },
+          ],
+        },
+        {
+          id: "y",
+          members,
+          placements: [
+            { entryId: "e3", place: 1 },
+            { entryId: "e4", place: 5 },
+          ],
+        },
+      ],
+    });
+    expect(rows.map((row) => [row.id, row.points, row.rank])).toEqual([
+      ["ann", 11, 1],
+      ["dia", 10, 2],
+      ["bob", 7, 3],
+      ["cem", 7, 3],
+    ]);
+    expect(rows[0]).toMatchObject({ gold: 1, silver: 0, played: 2 });
+  });
+
+  it("counts taking part once per person, but for every department entry", () => {
+    const board = (mode: "people" | "departments") =>
+      computeLeaderboard({
+        mode,
+        scheme,
+        competitions: [
+          {
+            id: "x",
+            members,
+            placements: [
+              { entryId: "e4", place: 5 },
+              { entryId: "e1", place: 1 },
+            ],
+          },
+        ],
+      })[0];
+    expect(board("people")).toMatchObject({ points: 10, played: 1 });
+    expect(board("departments")).toMatchObject({ points: 11, played: 2 });
+  });
+
+  it("separates equal points by medals", () => {
+    const rows = computeLeaderboard({
+      mode: "people",
+      scheme: { first: 5, second: 5, third: 0, participation: 0 },
+      competitions: [
+        {
+          id: "x",
+          members,
+          placements: [
+            { entryId: "e3", place: 2 },
+            { entryId: "e1", place: 1 },
+          ],
+        },
+      ],
+    });
+    expect(rows.map((row) => row.id)).toEqual(["ann", "dia"]);
+    expect(rows[1]!.rank).toBe(2);
+  });
+});
+
+describe("buildKnockout", () => {
+  it("links every match to the two before it", () => {
+    const slots = seedSlots(
+      people(8).map((p): Source => ({ type: "entry", entryId: p.id })),
+    );
+    const matches = buildKnockout(slots, true);
+    expect(matches).toHaveLength(8);
+    expect(matches.find((match) => match.key === "KO-R3-M1")!.sides).toEqual([
+      { source: { type: "winner", matchKey: "KO-R2-M1" }, entryId: null },
+      { source: { type: "winner", matchKey: "KO-R2-M2" }, entryId: null },
+    ]);
+  });
+});
