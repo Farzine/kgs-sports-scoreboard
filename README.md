@@ -26,6 +26,30 @@ Then open:
 | `/admin`   | Admin area and score desk   |
 | `/display` | Full-screen television view |
 
+## Continue on another computer
+
+```bash
+git clone https://github.com/Farzine/kgs-sports-scoreboard.git
+cd kgs-sports-scoreboard
+git switch kite-championship
+npm ci
+npx playwright install chromium-headless-shell   # only for the browser tests
+```
+
+Then start it as above. Without a `.env.local` everything uses the local database, which is the safe choice for development.
+
+These things are not in the repository:
+
+| What           | How to get it                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `.env.local`   | Only needed to work on Atlas. Create it from `.env.example` and get the address from Atlas          |
+| Local database | `npm run seed:demo` and `npm run admin:create` make a new one. Data in Atlas is the same everywhere |
+| `old_version/` | Only a reference. Copy the folder by hand if you want it                                            |
+
+With Claude Code, open the folder, trust it and accept the plugins and the Playwright server it suggests. `CLAUDE.md`, `CONTEXT.md` and `.claude/` carry the rules, the current state, and the project's skills and reviewers, whichever account you use. A good first message is: "Read CONTEXT.md and continue with …".
+
+Before you switch computers, commit and push. Before you start on the other one, run `git pull`.
+
 ## Which database am I using?
 
 `MONGODB_URI` decides. The first one found wins:

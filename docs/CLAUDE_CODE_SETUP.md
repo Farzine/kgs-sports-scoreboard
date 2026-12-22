@@ -4,20 +4,20 @@ Checked on 22 December 2026 with Claude Code 2.1.355, Node 24.14 and npm 11.11.
 
 ## In this repository
 
-| Path                    | Purpose                                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `CLAUDE.md`             | Rules that apply to every task                                                                                     |
-| `.claude/rules/`        | Standards for sports logic, server code and interface, loaded when matching files are opened                       |
-| `.claude/skills/`       | Six project skills: architecture, scoring, data integrity, design, testing, audit                                  |
-| `.claude/agents/`       | Five reviewers: architecture, interface, sports logic, QA, security                                                |
-| `.claude/settings.json` | Allows the check commands, blocks edits to `old_version/` and reading of `.env` files, formats files after an edit |
-| `.mcp.json`             | Playwright browser automation                                                                                      |
+| Path                    | Purpose                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CLAUDE.md`             | Rules that apply to every task                                                                                                                         |
+| `.claude/rules/`        | Standards for sports logic, server code and interface, loaded when matching files are opened                                                           |
+| `.claude/skills/`       | Six project skills: architecture, scoring, data integrity, design, testing, audit                                                                      |
+| `.claude/agents/`       | Five reviewers: architecture, interface, sports logic, QA, security                                                                                    |
+| `.claude/settings.json` | Allows the check commands, blocks edits to `old_version/` and reading of `.env` files, formats files after an edit, names the plugins the project uses |
+| `.mcp.json`             | Playwright browser automation                                                                                                                          |
 
 The hooks only block or format. They do not delete files or touch data.
 
 ## External skills considered
 
-No new marketplace plugins were installed. What was already on this machine covers the need, and every added skill takes context in each session.
+The project uses three plugins from the official marketplace: `superpowers`, `frontend-design` and `claude-security`. `.claude/settings.json` names them, so Claude Code offers them on a new computer. Nothing else is required, and every added skill takes context in each session.
 
 | Need                                        | Decision                                                                                              |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

@@ -26,8 +26,8 @@ Read this first. Update it at the end of every milestone.
 
 ## Good to know
 
-- `old_version/` is never changed.
-- Nothing has been committed yet. The user commits.
+- `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
+- Work happens on the branch `kite-championship`. `main` still holds only the first commit. Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
 - The demo draw is the same every time. Browser tests rely on some of its matches. A change to `scripts/seed-demo.ts` or to the draws can change who plays whom.
 - An organiser's order for a tie counts only for exactly the players it was made for (`tieDecisions`).
@@ -36,6 +36,8 @@ Read this first. Update it at the end of every milestone.
 
 ## Open points
 
-- The first commit of the new app, and the deployment, are up to the user.
+- Merging `kite-championship` into `main` and deploying are up to the user.
+- On 22 December 2026 a test run of `admin:create` added a super admin `setup-check@example.com` to the remote database that `.env.local` pointed to at that time. Its password is lost, so nobody can sign in with it. It should be removed when the user agrees.
+- An address without a database name puts the data in a database called `test`. The user was told and may have fixed it since.
 - Not tested on the real Atlas cluster or on Vercel. On a laptop, 200 spectators polling the production build for 20 seconds caused no errors (95% of polls under 0.15 s, 95% of pages under 0.35 s).
 - The old site's admin routes and Server Actions do not check who is calling. See `docs/LEGACY_AUDIT.md`.

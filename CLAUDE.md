@@ -5,13 +5,14 @@ Multi-sport event platform and live scoreboard for Kite Games Studio. Read `CONT
 ## Commands
 
 - `npm run db` starts a local MongoDB replica set (no install needed). Keep it running.
-- `npm run dev` serves on port 3100. Port 3000 is often taken on this machine.
+- `npm run dev` serves on port 3100. Leave whatever runs on port 3000 alone.
 - `npm run check` runs types, lint, unit and integration tests. `npm run test:e2e` runs Playwright against a production build.
-- This machine has 8 GB of memory. Do not run the build, Playwright and Vitest at the same time.
+- Do not run the build, Playwright and Vitest at the same time. They need more memory than an 8 GB laptop has.
 
 ## Rules
 
-- Never change `old_version/`. A hook blocks it.
+- `.env.local` belongs to the user and may point to the real event database. Set `MONGODB_URI` to the local database yourself for every script, server or build you run: `mongodb://127.0.0.1:27027/kite-championship?replicaSet=kite`. Write to a remote database only when the user asks for exactly that.
+- Never change `old_version/`. A hook blocks it. The folder is not in the repository, so it may be missing.
 - Next.js 16 differs from older versions. Read `node_modules/next/dist/docs/` before using an API you are unsure about. Middleware is `src/proxy.ts`.
 - `src/sports` and `src/tournament` are pure: no database, no React, no `Date.now()`.
 - Standings and bracket slots are derived from match results by `reconcile()`. Never write a winner into the next match by hand.
