@@ -1,10 +1,42 @@
+import { Check } from "lucide-react";
 import Link from "next/link";
-import { Emblem, KiteMark } from "@/components/brand/emblem";
+import { Emblem } from "@/components/brand/emblem";
 import { LiveBadge } from "@/components/ui/badge";
 import { formatClock } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 import type { MatchView, SideView } from "@/server/views";
 import type { Side } from "@/sports";
+
+/** Stands beside whoever won. */
+export const Won = ({ className }: { className?: string }) => (
+  <span
+    className={cn(
+      "inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground",
+      className,
+    )}
+  >
+    <Check className="size-3.5" strokeWidth={3.5} aria-hidden />
+    <span className="sr-only">Won</span>
+  </span>
+);
+
+/** Which pieces someone plays. */
+export function Pieces({ match, side }: { match: MatchView; side: Side }) {
+  if (match.sport !== "chess" || match.score === null) return null;
+  const white = (match.score as { white: Side }).white === side;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+      <span
+        aria-hidden
+        className={cn(
+          "size-3.5 rounded-full border border-input",
+          white ? "bg-foreground" : "bg-black",
+        )}
+      />
+      {white ? "White" : "Black"}
+    </span>
+  );
+}
 
 /** A score that flashes when it changes. */
 export function Score({
@@ -30,7 +62,7 @@ export function MatchState({
 }) {
   if (match.status === "live") return <LiveBadge />;
   if (match.status === "completed")
-    return <span className="text-sm text-muted-foreground">Final</span>;
+    return <span className="text-sm text-muted-foreground">Finished</span>;
   return (
     <span className="score text-base font-medium text-muted-foreground">
       {match.scheduledAt ? formatClock(match.scheduledAt, timezone) : "Soon"}
@@ -43,6 +75,8 @@ function SideRow({ match, side }: { match: MatchView; side: Side }) {
   const player: SideView = match.sides[index]!;
   const { summary, winner } = match;
   const lost = winner !== null && winner !== side;
+  // A chess game has no score until it is over.
+  const score = summary?.[side] === "–" ? undefined : summary?.[side];
   return (
     <div
       className={cn(
@@ -59,19 +93,20 @@ function SideRow({ match, side }: { match: MatchView; side: Side }) {
       >
         {player.name}
       </span>
-      {winner === side && <KiteMark className="h-4 text-primary" />}
+      {winner === side && <Won />}
+      {!score && <Pieces match={match} side={side} />}
       {summary?.current && match.status === "live" && (
         <Score
           value={summary.current[side]}
           className="min-w-7 text-right text-xl font-medium text-muted-foreground"
         />
       )}
-      {summary && (
+      {score && (
         <Score
-          value={summary[side]}
+          value={score}
           className={cn(
             "min-w-7 text-right",
-            summary[side].length > 4 ? "text-lg" : "text-2xl",
+            score.length > 4 ? "text-lg" : "text-2xl",
           )}
         />
       )}

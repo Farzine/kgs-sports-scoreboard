@@ -9,13 +9,14 @@ Read the tokens at the top of `src/app/globals.css`. Do not add colours or sizes
 
 ## Idea
 
-The company mark is a kite made of two diamonds, and its site is built around cut green glass. Here every sport has an emblem cut from the same facets, and the kite is the only decorative shape.
+The company mark is a kite made of two diamonds, and its site is built around cut green glass. Every sport has one object, built to real measures and moved by real physics, and one colour that fills its pages. The kite stands for the whole event.
 
 ## Rules of use
 
 - **Scores lead.** On any card the score is the largest thing. Names come second, everything else is quiet.
-- **One loud element per screen.** On the home page it is the crystal kite or the featured live match.
-- **Colour has a job.** Lime marks actions and winners. Red marks live. Each sport has one accent, used in its emblem and thin edges only.
+- **One loud element per screen.** On the home page it is the kite or the featured live match.
+- **Colour has a job.** Red marks live. Gold marks champions. Inside a sport its own colour marks everything else. Lime belongs to pages about the whole event.
+- **Made for a first visit.** Say who won, or who is in front, before anything else. Show a state with a shape or a picture before explaining it in words.
 - **Depth is tonal.** Panels step up in lightness. No glow, no blur panels, no drop shadows on flat cards.
 - **Copy** is plain and in sentence case. Name what a button does.
 

@@ -30,7 +30,7 @@ export function Header({
   const [open, setOpen] = useState(false);
   const pages = [
     { href: "/schedule", name: "Schedule" },
-    ...(leaderboard ? [{ href: "/leaderboard", name: "Championship" }] : []),
+    ...(leaderboard ? [{ href: "/leaderboard", name: "Champions" }] : []),
   ];
   const current = (href: string) =>
     path === href ? ("page" as const) : undefined;
@@ -53,15 +53,16 @@ export function Header({
           />
         </Link>
         <nav aria-label="Main" className="hidden flex-1 lg:block">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center gap-0.5">
             {sports.map(({ sport, name }) => (
               <li key={sport}>
                 <Link
                   href={`/sports/${sport}`}
                   aria-current={current(`/sports/${sport}`)}
                   data-sport={sport}
-                  className="flex h-11 items-center rounded-md px-3 text-sm font-medium hover:bg-secondary aria-[current]:text-sport"
+                  className="flex h-11 items-center gap-2 rounded-full pr-4 pl-2.5 text-sm font-semibold hover:bg-secondary aria-[current]:bg-secondary aria-[current]:text-sport aria-[current]:ring-2 aria-[current]:ring-sport"
                 >
+                  <Emblem sport={sport} className="size-6" />
                   {name}
                 </Link>
               </li>
@@ -72,7 +73,7 @@ export function Header({
                 <Link
                   href={href}
                   aria-current={current(href)}
-                  className="flex h-11 items-center rounded-md px-3 text-sm font-medium hover:bg-secondary aria-[current]:text-primary"
+                  className="flex h-11 items-center rounded-full px-4 text-sm font-semibold hover:bg-secondary aria-[current]:bg-secondary"
                 >
                   {name}
                 </Link>
@@ -126,7 +127,11 @@ export function Header({
                       })),
                       ...pages.map((item) => ({ ...item, sport: null })),
                     ].map(({ href, name, sport }) => (
-                      <li key={href} className="border-b border-border">
+                      <li
+                        key={href}
+                        data-sport={sport ?? undefined}
+                        className="border-b border-border"
+                      >
                         <Link
                           href={href}
                           onClick={() => setOpen(false)}

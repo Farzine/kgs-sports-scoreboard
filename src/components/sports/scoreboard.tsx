@@ -1,9 +1,10 @@
+import { MapPin } from "lucide-react";
 import Link from "next/link";
-import { Emblem, KiteMark } from "@/components/brand/emblem";
+import { Emblem } from "@/components/brand/emblem";
 import { cn } from "@/lib/utils";
 import type { MatchView } from "@/server/views";
 import type { Side } from "@/sports";
-import { MatchState, Score } from "./match-card";
+import { MatchState, Pieces, Score, Won } from "./match-card";
 
 function Player({ match, side }: { match: MatchView; side: Side }) {
   const player = match.sides[side === "a" ? 0 : 1]!;
@@ -18,7 +19,7 @@ function Player({ match, side }: { match: MatchView; side: Side }) {
     >
       <span
         className={cn(
-          "text-[clamp(1.125rem,0.75rem+1.9vw,2.75rem)] leading-[1.05] font-bold tracking-tight break-words hyphens-auto",
+          "text-[clamp(1.125rem,0.7rem+2.1cqi,2.75rem)] leading-[1.05] font-bold tracking-tight break-words hyphens-auto",
           lost && "text-muted-foreground",
           won && "text-champion",
           !player.known && "text-xl font-medium text-muted-foreground",
@@ -28,23 +29,10 @@ function Player({ match, side }: { match: MatchView; side: Side }) {
       </span>
       {won && (
         <span className="flex items-center gap-2 font-semibold text-primary">
-          <KiteMark className="h-4" /> Winner
+          <Won /> Winner
         </span>
       )}
-      {match.sport === "chess" && match.score !== null && (
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <span
-            aria-hidden
-            className={cn(
-              "size-3.5 rounded-[3px] border border-input",
-              (match.score as { white: Side }).white === side
-                ? "bg-foreground"
-                : "bg-background",
-            )}
-          />
-          {(match.score as { white: Side }).white === side ? "White" : "Black"}
-        </span>
-      )}
+      <Pieces match={match} side={side} />
     </div>
   );
 }
@@ -63,8 +51,8 @@ export function Scoreboard({
   const summary = match.summary?.a === "–" ? null : match.summary;
   const long = summary && Math.max(summary.a.length, summary.b.length) > 4;
   const size = long
-    ? "text-[clamp(1.4rem,0.6rem+3.4vw,3.75rem)]"
-    : "text-[clamp(3.25rem,1.6rem+7vw,8.5rem)]";
+    ? "text-[clamp(1.4rem,0.6rem+3.7cqi,3.75rem)]"
+    : "text-[clamp(3.25rem,1.5rem+7.6cqi,8.5rem)]";
   const title = (
     <>
       <span className="font-semibold">{match.competition}</span>{" "}
@@ -75,7 +63,7 @@ export function Scoreboard({
     <article
       data-sport={match.sport}
       data-status={match.status}
-      className="relative overflow-hidden rounded-lg border border-border bg-card"
+      className="@container relative overflow-hidden rounded-lg border border-t-4 border-border border-t-sport bg-card"
     >
       <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
         <span className="flex min-w-0 items-center gap-3">
@@ -95,7 +83,7 @@ export function Scoreboard({
         </span>
         <MatchState match={match} timezone={timezone} />
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4 py-8 sm:gap-8 sm:px-6 lg:py-12">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4 py-7 sm:gap-8 sm:px-6 lg:py-9">
         <Player match={match} side="a" />
         <div className="text-center">
           {summary ? (
@@ -137,7 +125,12 @@ export function Scoreboard({
         <footer className="flex flex-wrap justify-center gap-x-6 gap-y-1 px-4 pb-5 text-center text-muted-foreground">
           {summary?.detail && <span>{summary.detail}</span>}
           {match.note && <span>{match.note}</span>}
-          {match.venue && <span>{match.venue}</span>}
+          {match.venue && (
+            <span className="flex items-center gap-1.5">
+              <MapPin className="size-4" aria-hidden />
+              {match.venue}
+            </span>
+          )}
         </footer>
       )}
     </article>

@@ -76,7 +76,11 @@ export default async function SchedulePage({
               <Link
                 href={link({ sport: item })}
                 aria-current={sport === item ? "true" : undefined}
-                className={chip}
+                data-sport={item}
+                className={cn(
+                  chip,
+                  "aria-[current]:border-sport aria-[current]:text-sport",
+                )}
               >
                 <Emblem sport={item} className="size-6" />
                 {sports[item].name}
@@ -115,13 +119,17 @@ export default async function SchedulePage({
             className="grid gap-3 md:grid-cols-[7rem_minmax(0,1fr)]"
           >
             <h2 className="score text-2xl md:pt-3">
-              {hour ? `${hour.slice(11)}:00` : "Time open"}
+              {hour ? `${hour.slice(11)}:00` : "No set time"}
             </h2>
             <ul className="overflow-hidden rounded-lg border border-border bg-card">
               {list.map((match, index) => (
                 <li
                   key={match.id}
-                  className={cn(index > 0 && "border-t border-border")}
+                  data-sport={match.sport}
+                  className={cn(
+                    "border-l-4 border-l-sport bg-card",
+                    index > 0 && "border-t border-t-border",
+                  )}
                 >
                   <Row match={match} timezone={timezone} />
                 </li>
@@ -142,9 +150,9 @@ function Row({ match, timezone }: { match: MatchView; timezone: string }) {
       className="grid grid-cols-[3rem_1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 hover:bg-secondary sm:gap-x-4"
     >
       <span className="score text-lg font-medium text-muted-foreground">
-        {match.scheduledAt ? formatClock(match.scheduledAt, timezone) : "–"}
+        {match.scheduledAt && formatClock(match.scheduledAt, timezone)}
       </span>
-      <Emblem sport={match.sport} className="size-7" />
+      <Emblem sport={match.sport} className="size-8" />
       <span className="min-w-0">
         <span className="block leading-snug font-medium">
           {match.sides.length
@@ -182,7 +190,7 @@ function Row({ match, timezone }: { match: MatchView; timezone: string }) {
             />
           ) : (
             match.status === "completed" && (
-              <span className="text-sm text-muted-foreground">Final</span>
+              <span className="text-sm text-muted-foreground">Finished</span>
             )
           )}
         </span>

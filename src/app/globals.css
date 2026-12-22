@@ -8,21 +8,21 @@
 :root {
   color-scheme: dark;
 
-  /* Bottle-green glass: every surface is one step lighter than the last. */
-  --background: #050d04;
-  --card: #0c190a;
-  --popover: #12220f;
-  --secondary: #172a13;
-  --border: #263a20;
-  --input: #55704b;
+  /* Shared pages are neutral, so that the colour of a sport stands out. */
+  --background: #090b0a;
+  --card: #121513;
+  --popover: #1a1e1b;
+  --secondary: #222723;
+  --border: #303731;
+  --input: #687169;
 
-  --foreground: #f3f7ec;
-  --muted-foreground: #a6b69d;
+  --foreground: #f5f8f3;
+  --muted-foreground: #adb6ae;
 
-  /* Lime: actions and winners only. */
-  --primary: #a9cf14;
+  /* Lime: actions and winners. Inside a sport, the sport's own colour. */
+  --primary: #b1d81b;
   --primary-foreground: #0a1403;
-  --champion: #f2ffbf;
+  --champion: #ffdf7a;
   --ring: #cbff00;
 
   /* Red: live and destructive only. */
@@ -37,20 +37,43 @@
   --sport: var(--primary);
 }
 
-[data-sport="fifa"] {
-  --sport: #6fe36b;
+/*
+ * A sport colours everything inside [data-sport]: surfaces, lines and buttons.
+ * A page about one sport sets data-page-sport, which reaches the whole screen,
+ * header and footer included.
+ */
+[data-sport="fifa"],
+:root:has([data-page-sport="fifa"]) {
+  --sport: #3fe07f;
 }
-[data-sport="chess"] {
-  --sport: #efe0bd;
+[data-sport="chess"],
+:root:has([data-page-sport="chess"]) {
+  --sport: #ecd9b0;
 }
-[data-sport="nfs"] {
-  --sport: #ffa826;
+[data-sport="nfs"],
+:root:has([data-page-sport="nfs"]) {
+  --sport: #ff9a2e;
 }
-[data-sport="darts"] {
-  --sport: #b99eff;
+[data-sport="darts"],
+:root:has([data-page-sport="darts"]) {
+  --sport: #b794ff;
 }
-[data-sport="table-tennis"] {
-  --sport: #5bcfff;
+[data-sport="table-tennis"],
+:root:has([data-page-sport="table-tennis"]) {
+  --sport: #4cc4ff;
+}
+[data-sport],
+:root:has([data-page-sport]) {
+  --background: color-mix(in oklab, var(--sport) 9%, #060707);
+  --card: color-mix(in oklab, var(--sport) 16%, #070808);
+  --popover: color-mix(in oklab, var(--sport) 21%, #080909);
+  --secondary: color-mix(in oklab, var(--sport) 27%, #090a0a);
+  --border: color-mix(in oklab, var(--sport) 38%, #0b0c0c);
+  --input: color-mix(in oklab, var(--sport) 62%, #0d0e0e);
+  --muted-foreground: color-mix(in oklab, var(--sport) 26%, #b9c0ba);
+  --primary: var(--sport);
+  --primary-foreground: color-mix(in oklab, var(--sport) 12%, #050606);
+  --ring: var(--sport);
 }
 
 @theme inline {
@@ -101,12 +124,17 @@
   --animate-live: live 1.6s ease-in-out infinite;
 }
 
+/*
+ * Both colours go through the same mix on purpose. Chrome blends a hex colour
+ * and a mixed one with the wrong units, which flashes bright green.
+ */
 @keyframes score {
   0% {
-    color: var(--primary);
+    color: color-mix(in oklab, var(--primary) 100%, black 0%);
     transform: translateY(-0.18em);
   }
   100% {
+    color: color-mix(in oklab, currentcolor 100%, black 0%);
     transform: none;
   }
 }

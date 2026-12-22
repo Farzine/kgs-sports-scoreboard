@@ -1,42 +1,78 @@
 import { Emblem } from "@/components/brand/emblem";
 import { cn } from "@/lib/utils";
 import type { ChampionshipRow } from "@/server/public";
+import type { PointsScheme } from "@/tournament/leaderboard";
+import { Place } from "./event-board";
 
-const MEDALS = [
-  ["gold", "bg-gold"],
-  ["silver", "bg-silver"],
-  ["bronze", "bg-bronze"],
-] as const;
 const PLACES = ["Won", "Second in", "Third in"];
 
+/** How many points a place is worth, as a key to the table. */
+export function PointsKey({ points }: { points: PointsScheme }) {
+  return (
+    <ul
+      aria-label="How points are earned"
+      className="flex flex-wrap gap-2 text-sm"
+    >
+      {(
+        [
+          [1, points.first],
+          [2, points.second],
+          [3, points.third],
+        ] as const
+      ).map(([place, amount]) => (
+        <li
+          key={place}
+          className="flex h-9 items-center gap-2 rounded-full border border-border bg-card pr-3.5 pl-1.5"
+        >
+          <Place place={place} />
+          <span className="score text-base">+{amount}</span>
+        </li>
+      ))}
+      {points.participation > 0 && (
+        <li className="flex h-9 items-center gap-2 rounded-full border border-border bg-card px-3.5">
+          Taking part
+          <span className="score text-base">+{points.participation}</span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 /** The championship across all sports. */
-export function Leaderboard({
-  rows,
-  compact = false,
-}: {
-  rows: ChampionshipRow[];
-  compact?: boolean;
-}) {
+export function Leaderboard({ rows }: { rows: ChampionshipRow[] }) {
+  const most = rows[0]?.points || 1;
   return (
     <ol className="overflow-hidden rounded-lg border border-border bg-card">
       {rows.map((row, index) => (
         <li
           key={row.id}
           className={cn(
-            "flex items-center gap-3 px-4 py-3 sm:gap-4",
+            "relative flex items-center gap-3 px-4 py-3 sm:gap-5",
             index > 0 && "border-t border-border",
-            row.rank === 1 && "bg-secondary",
           )}
         >
+          {/* The points as a bar behind the row. */}
           <span
+            aria-hidden
             className={cn(
-              "w-7 shrink-0 text-right score text-xl",
-              row.rank === 1 ? "text-primary" : "text-muted-foreground",
+              "absolute inset-y-0 left-0",
+              row.rank === 1 ? "bg-gold/15" : "bg-foreground/5",
             )}
-          >
-            {row.rank}
+            style={{ width: `${(row.points / most) * 100}%` }}
+          />
+          <span className="relative flex w-8 shrink-0 justify-center">
+            {row.rank <= 3 ? (
+              <Place
+                place={row.rank as 1 | 2 | 3}
+                className="size-8 text-base"
+              />
+            ) : (
+              <span className="score text-xl text-muted-foreground">
+                {row.rank}
+              </span>
+            )}
           </span>
-          <span className="min-w-0 flex-1">
+          <span className="relative min-w-0 flex-1">
             <span
               className={cn(
                 "block font-semibold break-words",
@@ -51,43 +87,29 @@ export function Leaderboard({
               </span>
             )}
           </span>
-          {!compact && (
-            <span className="hidden gap-1.5 md:flex">
-              {row.achievements.map((item) => (
-                <span
-                  key={item.competition}
-                  title={`${PLACES[item.place - 1]} ${item.competition}`}
-                >
-                  <Emblem sport={item.sport} className="size-7" />
-                  <span className="sr-only">
-                    {PLACES[item.place - 1]} {item.competition}
-                  </span>
-                </span>
-              ))}
-            </span>
-          )}
-          <span className="flex shrink-0 gap-2">
-            {MEDALS.map(
-              ([medal, colour]) =>
-                row[medal] > 0 && (
-                  <span
-                    key={medal}
-                    className="flex items-center gap-1.5 text-sm"
-                    title={`${row[medal]} ${medal}`}
-                  >
-                    <span
-                      className={cn("size-3 rotate-45 rounded-[2px]", colour)}
-                      aria-hidden
+          {/* What the points came from: the event, with the medal on it. */}
+          <span className="relative flex flex-wrap justify-end gap-3">
+            {row.achievements.map((item) => {
+              const said = `${PLACES[item.place - 1]} ${item.competition}`;
+              return (
+                <span key={item.competition} title={said} className="relative">
+                  <Emblem sport={item.sport} className="size-9" />
+                  <span className="absolute -right-1.5 -bottom-1" aria-hidden>
+                    <Place
+                      place={item.place as 1 | 2 | 3}
+                      className="size-5 text-xs"
                     />
-                    <span className="score font-medium">{row[medal]}</span>
-                    <span className="sr-only">{medal}</span>
                   </span>
-                ),
-            )}
+                  <span className="sr-only">{said}</span>
+                </span>
+              );
+            })}
           </span>
-          <span className="w-16 shrink-0 text-right">
-            <span className="score text-2xl">{row.points}</span>
-            <span className="ml-1 text-xs text-muted-foreground">pts</span>
+          <span className="relative w-14 shrink-0 text-right">
+            <span className="score text-3xl">{row.points}</span>
+            <span className="sr-only">
+              {row.points === 1 ? " point" : " points"}
+            </span>
           </span>
         </li>
       ))}

@@ -61,14 +61,20 @@ export default async function MatchPage({ params }: Props) {
       ]),
   );
   const players = match.sides.flatMap((side) => side.entryId ?? []);
+  const order = (item: MatchView) =>
+    (item.stage === "knockout" ? 1000 : 0) + item.round;
   const earlier = recentMatches(competition.matches).filter(
     (item) =>
-      item !== match &&
+      order(item) < order(match) &&
       item.sides.some((side) => side.entryId && players.includes(side.entryId)),
   );
 
   return (
-    <div className="page max-w-5xl pt-8 lg:pt-12" data-sport={match.sport}>
+    <div
+      className="page max-w-5xl pt-8 lg:pt-12"
+      data-sport={match.sport}
+      data-page-sport={match.sport}
+    >
       <p className="mb-5">
         <Link
           href={sportPath(competition)}

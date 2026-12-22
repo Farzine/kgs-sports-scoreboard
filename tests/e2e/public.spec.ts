@@ -12,6 +12,7 @@ const PAGES = [
   "/sports/darts?competition=darts-knockdown",
   "/sports/table-tennis",
   "/display",
+  "/display?sport=chess",
 ];
 
 test("every public page opens without a login or an error", async ({
@@ -31,10 +32,10 @@ test("every public page opens without a login or an error", async ({
 });
 
 test("a match page shows the players and the score", async ({ page }) => {
-  await page.goto("/sports/fifa?competition=fifa-singles&view=results");
+  await page.goto("/sports/fifa?competition=fifa-singles&view=matches");
   await page
     .locator("main")
-    .getByRole("link", { name: /FIFA|Final/ })
+    .getByRole("link", { name: /Finished/ })
     .last()
     .click();
   await expect(page).toHaveURL(/\/matches\/[0-9a-f]{24}$/);
@@ -72,6 +73,57 @@ test("the TV display changes screens and follows the settings", async ({
   ).toBeLessThanOrEqual(0);
 });
 
+test("a TV screen shows one sport, and can stay on it", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/display");
+  const scene = page.locator("section[aria-label]").first();
+  await expect(scene).toBeVisible();
+  await page.keyboard.press("Tab");
+  // Nothing on a screen may belong to another sport than its title says.
+  for (let step = 0; step < 14; step++) {
+    const found = await scene.evaluate((element) => ({
+      title: element.getAttribute("aria-label")!,
+      sports: [
+        ...new Set(
+          [...element.querySelectorAll<HTMLElement>("[data-sport]")].map(
+            (part) => part.dataset.sport!,
+          ),
+        ),
+      ],
+    }));
+    if (!found.title.startsWith("All sports"))
+      expect(found.sports.length, found.title).toBeLessThanOrEqual(1);
+    await page.getByLabel("Next scene").click();
+  }
+
+  await page
+    .getByRole("navigation", { name: "Keep this screen on" })
+    .getByRole("link", { name: "Chess" })
+    .click();
+  await expect(page).toHaveURL(/sport=chess/);
+  for (let step = 0; step < 4; step++) {
+    await expect(scene).toHaveAttribute("aria-label", /^Chess: /);
+    await page.getByLabel("Next scene").click();
+  }
+});
+
+test("a first-time visitor finds every champion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Champions", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Champions");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("link").filter({ hasText: "Darts 301 cup" }),
+  ).toContainText(/Champion/);
+  await expect(
+    main.getByRole("link").filter({ hasText: "Table tennis doubles" }),
+  ).toContainText(/Champion/);
+  // An event that is still played has nobody named as its champion.
+  await expect(
+    main.getByRole("link").filter({ hasText: "FIFA singles" }),
+  ).not.toContainText("Champion");
+});
+
 for (const reducedMotion of ["reduce", "no-preference"] as const)
   test(`no TV screen is cut off, motion: ${reducedMotion}`, async ({
     page,
@@ -105,7 +157,10 @@ for (const reducedMotion of ["reduce", "no-preference"] as const)
     }
     // Both brackets have to be among them, they are the widest.
     expect(Object.keys(cut)).toEqual(
-      expect.arrayContaining(["FIFA singles", "Table tennis singles"]),
+      expect.arrayContaining([
+        "FIFA: FIFA singles: bracket",
+        "Table tennis: Table tennis singles: bracket",
+      ]),
     );
     expect(Object.entries(cut).filter(([, texts]) => texts.length)).toEqual([]);
   });

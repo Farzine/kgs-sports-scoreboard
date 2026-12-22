@@ -65,7 +65,11 @@ export default async function MatchesPage({
         bySchedule(found).filter((match) => !playable(match)),
         show === "all",
       ],
-      ["Final", recentMatches(found), show === "done" || show === "all" || q],
+      [
+        "Finished",
+        recentMatches(found),
+        show === "done" || show === "all" || q,
+      ],
     ] as [string, MatchView[], unknown][]
   ).filter(([, list, visible]) => visible && list.length);
 

@@ -46,7 +46,6 @@ export default async function SiteLayout({
             height={40}
             className="h-9 w-auto"
           />
-          <p>Scores update by themselves while this page is open.</p>
           <ul className="flex gap-6">
             <li>
               <Link href="/display" className="hover:text-foreground">

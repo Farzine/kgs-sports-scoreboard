@@ -51,5 +51,5 @@ export function Badge({
 export const STATUS_LABELS: Record<MatchStatus, string> = {
   scheduled: "Scheduled",
   live: "Live",
-  completed: "Final",
+  completed: "Finished",
 };

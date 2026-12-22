@@ -57,8 +57,16 @@ await mongoose.disconnect();
 
 const port = process.env.E2E_PORT ?? "3210";
 const site = spawn(
-  "node_modules/.bin/next",
-  ["start", "--port", port, "--hostname", "localhost"],
+  // Not node_modules/.bin/next: Windows cannot start that file directly.
+  process.execPath,
+  [
+    "node_modules/next/dist/bin/next",
+    "start",
+    "--port",
+    port,
+    "--hostname",
+    "localhost",
+  ],
   {
     stdio: "inherit",
   },

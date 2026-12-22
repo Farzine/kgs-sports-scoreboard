@@ -17,7 +17,7 @@ export function StandingsTable({
   heading?: boolean;
 }) {
   const names = new Map(entries.map((entry) => [entry.id, entry.name]));
-  const { scoredNoun, sport: key } = sports[sport];
+  const { scoredNoun } = sports[sport];
   const swiss = table.key === "swiss";
   const wide = "hidden sm:table-cell";
   return (
@@ -39,67 +39,40 @@ export function StandingsTable({
               <span className="sr-only">Place</span>
             </th>
             <th scope="col" className="!text-left">
-              {key === "chess" ? "Player" : "Name"}
+              Player
             </th>
-            <th scope="col">
-              <abbr title="Played" className="no-underline">
-                P
-              </abbr>
-            </th>
-            <th scope="col">
-              <abbr title="Won" className="no-underline">
-                W
-              </abbr>
+            <th scope="col">Played</th>
+            <th scope="col">Won</th>
+            <th scope="col" className={wide}>
+              Drawn
             </th>
             <th scope="col" className={wide}>
-              <abbr title="Drawn" className="no-underline">
-                D
-              </abbr>
-            </th>
-            <th scope="col" className={wide}>
-              <abbr title="Lost" className="no-underline">
-                L
-              </abbr>
+              Lost
             </th>
             {scoredNoun && (
               <>
                 <th scope="col" className={wide}>
-                  <abbr title={`${scoredNoun} for`} className="no-underline">
-                    {scoredNoun[0]}F
-                  </abbr>
-                </th>
-                <th scope="col" className={wide}>
-                  <abbr
-                    title={`${scoredNoun} against`}
-                    className="no-underline"
-                  >
-                    {scoredNoun[0]}A
-                  </abbr>
+                  {scoredNoun}
                 </th>
                 <th scope="col">
-                  <abbr
-                    title={`${scoredNoun} difference`}
-                    className="no-underline"
-                  >
-                    {scoredNoun[0]}D
+                  <abbr title="Difference" className="no-underline">
+                    +/–
                   </abbr>
                 </th>
               </>
             )}
             {swiss && (
-              <th scope="col">
+              <th scope="col" className="max-sm:hidden">
                 <abbr
                   title="Buchholz: the points of all opponents added up"
                   className="no-underline"
                 >
-                  Buch.
+                  Tie-break
                 </abbr>
               </th>
             )}
-            <th scope="col" className="!pr-4">
-              <abbr title="Points" className="no-underline">
-                Pts
-              </abbr>
+            <th scope="col" className="!pr-4 text-foreground">
+              Points
             </th>
           </tr>
         </thead>
@@ -111,7 +84,7 @@ export function StandingsTable({
                 key={row.entryId}
                 className={cn(
                   "[&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-2.5",
-                  through && "bg-secondary/60",
+                  through && "bg-primary/12",
                 )}
               >
                 <td
@@ -142,11 +115,13 @@ export function StandingsTable({
                 </td>
                 {scoredNoun && (
                   <>
-                    <td className={cn("text-right score font-medium", wide)}>
-                      {row.scored}
-                    </td>
-                    <td className={cn("text-right score font-medium", wide)}>
-                      {row.conceded}
+                    <td
+                      className={cn(
+                        "text-right score font-medium whitespace-nowrap",
+                        wide,
+                      )}
+                    >
+                      {row.scored}:{row.conceded}
                     </td>
                     <td className="text-right score font-medium">
                       {signed(row.scored - row.conceded)}
@@ -154,7 +129,7 @@ export function StandingsTable({
                   </>
                 )}
                 {swiss && (
-                  <td className="text-right score font-medium">
+                  <td className="text-right score font-medium max-sm:hidden">
                     {row.buchholz}
                   </td>
                 )}

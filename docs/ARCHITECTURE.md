@@ -93,15 +93,21 @@ Pages ask `/api/live` for the revision every two seconds, or every fifteen when 
 
 ## Interface
 
-Colours, sizes and spacing are tokens in `src/app/globals.css`. Red means live and nothing else. Lime marks actions and winners. Scores use Saira with figures of equal width, text uses Urbanist.
+Colours, sizes and spacing are tokens in `src/app/globals.css`. Red means live and gold means champion, nothing else. Scores use Saira with figures of equal width, text uses Urbanist.
 
-The crystal kite on the home page is drawn with Three.js. It loads after the page, only on screens of 768 px and wider, and not when the visitor asks for less motion or less data. Everyone else sees the same kite as a drawing.
+Every sport has a colour. `data-sport` on an element colours everything inside it. `data-page-sport` colours the whole page, header and footer included. Components use `primary`, `card` and `border` as usual and need to know nothing about it.
+
+A sport page opens at the stage that is being played: tables for groups, a bracket for the knockout. The TV display at `/display` never mixes two sports on one screen, and `/display?sport=chess` stays on one sport.
+
+The 3D objects are drawn with Three.js on one shared stage (`src/components/brand/three/stage.ts`). Their physics is plain code in `src/lib/physics.ts`, runs in fixed steps and has unit tests. The objects have real measures. They load after the page, only on screens of 768 px and wider, and not when the visitor asks for less motion or less data. Everyone else sees a picture of the same model.
+
+The pictures in `public/brand/sports` are made from the models. After changing a model, run `npx tsx scripts/render-emblems.ts chrome`.
 
 ## Adding a sport
 
 1. Write `src/sports/<sport>.ts` with a `SportModule`: rules, score schema, winner, tally. Add the unit tests.
 2. Add it to `SPORTS` in `types.ts` and to `sports` in `index.ts`.
-3. Add a score form in `src/components/scoring`, its settings in `competition-form.tsx`, an emblem and a colour token.
+3. Add a score form in `src/components/scoring`, its settings in `competition-form.tsx`, a colour in `globals.css`, a 3D object in `src/components/brand/three` and its pose in `scripts/emblem-poses.ts`.
 
 TypeScript points to every place that is still missing.
 
@@ -111,5 +117,5 @@ TypeScript points to every place that is still missing.
 | --------------------------- | ------------------------------------------------------------------------------------- |
 | next-auth                   | Its password sign-in cannot end sessions early, which a lost phone on event day needs |
 | Zustand, TanStack Query     | Server Components hold the data. The score desk needs one small class                 |
-| Motion, React Three Fiber   | A few CSS animations and one scene do not justify the download                        |
+| Motion, React Three Fiber   | A few CSS animations and one object per page do not justify the download              |
 | A queue or a second service | One database transaction does the work                                                |

@@ -1,3 +1,5 @@
+import { Trophy } from "lucide-react";
+import { placed } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import type { CompetitionView } from "@/server/views";
 
@@ -34,13 +36,7 @@ function Block({ place, className }: { place: 1 | 2 | 3; className?: string }) {
 }
 
 export function Podium({ competition }: { competition: CompetitionView }) {
-  const names = new Map(
-    competition.entries.map((entry) => [entry.id, entry.name]),
-  );
-  const at = (place: number) =>
-    competition.placements
-      .filter((row) => row.place === place)
-      .map((row) => names.get(row.entryId)!);
+  const at = (place: number) => placed(competition, place);
   if (!at(1).length) return null;
   return (
     <ol
@@ -58,6 +54,12 @@ export function Podium({ competition }: { competition: CompetitionView }) {
             })}
           >
             <div>
+              {place === 1 && (
+                <Trophy
+                  className="mx-auto mb-2 size-10 text-gold sm:size-14"
+                  aria-hidden
+                />
+              )}
               <p
                 className={cn(
                   "leading-tight font-semibold text-balance",

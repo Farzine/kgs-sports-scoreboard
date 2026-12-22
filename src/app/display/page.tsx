@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Emblem } from "@/components/brand/emblem";
 import { Kite } from "@/components/brand/kite";
+import { SportObject } from "@/components/brand/live-object";
 import { LiveRefresh } from "@/components/site/live-refresh";
+import { ChampionBanner } from "@/components/sports/champion-banner";
 import { Bracket } from "@/components/sports/bracket";
 import { Leaderboard } from "@/components/sports/leaderboard";
-import { MatchCard, Score } from "@/components/sports/match-card";
+import { MatchCard } from "@/components/sports/match-card";
 import { Podium } from "@/components/sports/podium";
 import { RoundTable } from "@/components/sports/round-table";
 import { Scoreboard } from "@/components/sports/scoreboard";
@@ -16,11 +17,11 @@ import {
   nextMatches,
   recentMatches,
 } from "@/lib/select";
-import { formatClock, formatDay } from "@/lib/time";
-import { cn, plural } from "@/lib/utils";
+import { formatDay } from "@/lib/time";
+import { cn } from "@/lib/utils";
 import { getSnapshot, type Snapshot } from "@/server/public";
 import type { CompetitionView, MatchView } from "@/server/views";
-import { sports } from "@/sports";
+import { sports, type Sport } from "@/sports";
 import { Fit } from "./fit";
 import { Rotator, type Scene } from "./rotator";
 
@@ -42,52 +43,29 @@ const Brand = () => (
   />
 );
 
-function MatchLines({
+function MatchList({
+  title,
   matches,
   timezone,
+  wide,
 }: {
+  title?: string;
   matches: MatchView[];
   timezone: string;
+  /** Beside each other instead of below each other. */
+  wide: boolean;
 }) {
   return (
-    <ol className="space-y-[1.2vh]">
-      {matches.map((match) => (
-        <li
-          key={match.id}
-          data-sport={match.sport}
-          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-6 rounded-lg border border-border bg-card px-6 py-[1.5vh]"
-        >
-          <Emblem sport={match.sport} className="size-12" />
-          <span className="min-w-0">
-            <span className="block truncate text-2xl font-semibold">
-              {match.sides.length
-                ? match.sides.map((side) => side.name).join(" v ")
-                : plural(match.field.length, sports[match.sport].entryNoun)}
-            </span>
-            <span className="block truncate text-lg text-muted-foreground">
-              {match.competition}, {match.label.toLowerCase()}
-            </span>
-          </span>
-          <span className="text-right">
-            {match.summary ? (
-              <Score
-                value={`${match.summary.a}-${match.summary.b}`}
-                className={match.summary.a.length > 4 ? "text-2xl" : "text-4xl"}
-              />
-            ) : (
-              <span className="score text-4xl">
-                {match.scheduledAt
-                  ? formatClock(match.scheduledAt, timezone)
-                  : "Soon"}
-              </span>
-            )}
-            <span className="block text-lg text-muted-foreground">
-              {match.venue}
-            </span>
-          </span>
-        </li>
-      ))}
-    </ol>
+    <section>
+      {title && <h2 className="mb-3 text-xl text-sport">{title}</h2>}
+      <ol className={cn("grid gap-3", wide && "grid-cols-3")}>
+        {matches.map((match) => (
+          <li key={match.id} className="grid">
+            <MatchCard match={match} timezone={timezone} context="round" />
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -106,9 +84,14 @@ function LiveScene({
         <Scoreboard match={star!} timezone={timezone} />
       )}
       {cards.length > 0 && (
-        <div className="grid auto-cols-fr grid-flow-col gap-4">
+        <div className={cn("grid gap-4", cards.length > 1 && "grid-cols-2")}>
           {cards.map((match) => (
-            <MatchCard key={match.id} match={match} timezone={timezone} />
+            <MatchCard
+              key={match.id}
+              match={match}
+              timezone={timezone}
+              context="round"
+            />
           ))}
         </div>
       )}
@@ -116,9 +99,10 @@ function LiveScene({
   );
 }
 
-function tableScenes(competition: CompetitionView, timezone: string): Scene[] {
+/** The table of the stage that is played: groups, a ranked round or a bracket. */
+function tableScenes(competition: CompetitionView, timezone: string) {
   const { id, name, sport, entries, matches } = competition;
-  const scenes: Scene[] = [];
+  const scenes: Omit<Scene, "sport">[] = [];
   const knockout = matches.filter((match) => match.stage === "knockout");
   const round = competition.rounds.at(-1);
   if (round) {
@@ -133,7 +117,7 @@ function tableScenes(competition: CompetitionView, timezone: string): Scene[] {
     );
     scenes.push({
       key: `round:${id}`,
-      title: `${name}, ${round.final ? "final round" : `round ${round.round}`}`,
+      title: `${name}: ${round.final ? "final round" : `round ${round.round}`}`,
       content: (
         <div className={cn("mx-auto", round.rows.length <= 8 && "max-w-4xl")}>
           <RoundTable
@@ -151,7 +135,7 @@ function tableScenes(competition: CompetitionView, timezone: string): Scene[] {
     for (const [index, tables] of chunk(competition.tables, 4).entries())
       scenes.push({
         key: `table:${id}:${index}`,
-        title: name,
+        title: `${name}: ${competition.format === "groups_knockout" ? "groups" : "standings"}`,
         content: (
           <div
             className={cn(
@@ -174,120 +158,189 @@ function tableScenes(competition: CompetitionView, timezone: string): Scene[] {
   else
     scenes.push({
       key: `bracket:${id}`,
-      title: name,
+      title: `${name}: bracket`,
       content: <Bracket competition={competition} timezone={timezone} />,
     });
   return scenes;
 }
 
-function buildScenes({ event, competitions, leaderboard }: Snapshot): Scene[] {
+/** Every screen of one sport. No screen ever mixes two. */
+function sportScenes(sport: Sport, { event, competitions }: Snapshot): Scene[] {
   const { timezone, display } = event;
-  const matches = allMatches(competitions);
+  const mine = competitions.filter((item) => item.sport === sport);
+  const matches = allMatches(mine);
   const weight = (match: MatchView) =>
     match.sides.length * 100 +
     (match.stage === "knockout" ? 10 : 0) +
     match.round;
-  const live = liveMatches(matches).toSorted((x, y) => weight(y) - weight(x));
-  const pages = Math.ceil(live.length / 4);
-  const next = nextMatches(matches).slice(0, 5);
-  const recent = recentMatches(matches)
-    .filter((match) => match.sides.length)
-    .slice(0, 5);
-  const build: Record<(typeof display.sections)[number], () => Scene[]> = {
-    live: () =>
-      chunk(live, Math.ceil(live.length / pages)).map((list, index) => ({
-        key: `live:${index}`,
-        title: "Live now",
-        content: <LiveScene matches={list} timezone={timezone} />,
-      })),
-    next: () =>
-      next.length
-        ? [
-            {
-              key: "next",
-              title: "Up next",
-              content: <MatchLines matches={next} timezone={timezone} />,
-            },
-          ]
-        : [],
-    results: () =>
-      recent.length
-        ? [
-            {
-              key: "results",
-              title: "Latest results",
-              content: <MatchLines matches={recent} timezone={timezone} />,
-            },
-          ]
-        : [],
-    standings: () =>
-      competitions
-        .filter((item) => item.matches.length && item.status !== "completed")
-        .flatMap((item) => tableScenes(item, timezone)),
-    leaderboard: () =>
-      leaderboard?.length
-        ? [
-            {
-              key: "leaderboard",
-              title: "Championship",
-              content: (
-                <div className="mx-auto w-full max-w-4xl">
-                  <Leaderboard rows={leaderboard.slice(0, 8)} />
-                </div>
-              ),
-            },
-          ]
-        : [],
-    winners: () =>
-      competitions
-        .filter((item) => item.status === "completed")
-        .map((item) => ({
-          key: `winner:${item.id}`,
-          title: `${item.name} is decided`,
-          content: (
-            <div className="grid grid-cols-[1fr_1.7fr] items-center gap-[2vw]">
-              <Kite tone="gold" className="h-[74vh] w-full" />
-              <Fit>
-                <Podium competition={item} />
-              </Fit>
-            </div>
-          ),
-        })),
+  const shown = (section: (typeof display.sections)[number]) =>
+    display.sections.includes(section);
+  const live = shown("live")
+    ? liveMatches(matches)
+        // The table of a ranked round says it all, with everyone in it.
+        .filter((match) => match.sides.length || !shown("standings"))
+        .toSorted((x, y) => weight(y) - weight(x))
+    : [];
+  const next = shown("next") ? nextMatches(matches).slice(0, 3) : [];
+  const recent = shown("results")
+    ? recentMatches(matches)
+        .filter((match) => match.sides.length)
+        .slice(0, 3)
+    : [];
+
+  // What is on, what comes and what has been share one screen.
+  const now = () => {
+    const lists = [
+      { title: "Up next", matches: next, beside: 2 },
+      { title: "Latest results", matches: recent, beside: 1 },
+    ].filter((list) => list.matches.length);
+    if (!live.length && !lists.length) return [];
+    const pages = live.length ? chunk(live, 5) : [[]];
+    return pages.map((list, index) => ({
+      key: `now:${sport}:${index}`,
+      title: live.length
+        ? "Live now"
+        : lists.map((item) => item.title).join(" and "),
+      content: (
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-[2vw]",
+            list.length > 0 && lists.length > 0 && "grid-cols-[2fr_1fr]",
+          )}
+        >
+          {list.length > 0 && (
+            <Fit max={1.9}>
+              <LiveScene matches={list} timezone={timezone} />
+            </Fit>
+          )}
+          {lists.length > 0 && (
+            <Fit>
+              <div className="grid gap-6">
+                {lists.map((item) => (
+                  <MatchList
+                    key={item.title}
+                    // The screen has this title already.
+                    title={
+                      list.length || lists.length > 1 ? item.title : undefined
+                    }
+                    // Beside a live match there is room for less.
+                    matches={item.matches.slice(
+                      0,
+                      list.length ? item.beside : 3,
+                    )}
+                    timezone={timezone}
+                    wide={!list.length}
+                  />
+                ))}
+              </div>
+            </Fit>
+          )}
+        </div>
+      ),
+    }));
   };
+  const winners = () =>
+    mine
+      .filter((item) => item.status === "completed")
+      .map((item) => ({
+        key: `winner:${item.id}`,
+        title: `${item.name}: champion`,
+        content: (
+          <div className="grid min-h-0 flex-1 grid-cols-[1fr_1.7fr] grid-rows-[minmax(0,1fr)] gap-[2vw]">
+            <SportObject sport={sport} />
+            <Fit>
+              <Podium competition={item} />
+            </Fit>
+          </div>
+        ),
+      }));
+  const tables = () =>
+    mine
+      .filter((item) => item.matches.length && item.status !== "completed")
+      .flatMap((item) => tableScenes(item, timezone))
+      .map((scene) => ({ ...scene, content: <Fit>{scene.content}</Fit> }));
+
+  let started = false;
   return display.sections
-    .flatMap((section) => build[section]())
-    .map((scene) =>
-      scene.key.startsWith("winner:")
-        ? scene
-        : { ...scene, content: <Fit>{scene.content}</Fit> },
-    );
+    .flatMap((section) => {
+      if (section === "standings") return tables();
+      if (section === "winners") return winners();
+      if (section === "leaderboard" || started) return [];
+      started = true;
+      return now();
+    })
+    .map((scene) => ({ ...scene, sport }));
 }
 
-export default async function DisplayPage() {
+function buildScenes(snapshot: Snapshot, only: Sport | undefined): Scene[] {
+  const { event, competitions, leaderboard } = snapshot;
+  const list = only ? [only] : event.sports;
+  const scenes = list.flatMap((sport) => sportScenes(sport, snapshot));
+  if (
+    !only &&
+    leaderboard?.length &&
+    event.display.sections.includes("leaderboard")
+  )
+    scenes.push({
+      key: "leaderboard",
+      sport: null,
+      title: "Overall ranking",
+      content: (
+        <Fit>
+          <div className="mx-auto grid w-full max-w-5xl gap-5">
+            <ChampionBanner
+              rows={leaderboard}
+              finished={
+                competitions.filter((item) => item.status === "completed")
+                  .length
+              }
+              total={competitions.length}
+            />
+            <Leaderboard rows={leaderboard.slice(0, 5)} />
+          </div>
+        </Fit>
+      ),
+    });
+  return scenes;
+}
+
+export default async function DisplayPage({
+  searchParams,
+}: PageProps<"/display">) {
   const snapshot = await getSnapshot();
-  const scenes = snapshot ? buildScenes(snapshot) : [];
+  const query = await searchParams;
+  // /display?sport=chess keeps a screen on one sport.
+  const only = snapshot?.event.sports.find((item) => item === query.sport);
+  const scenes = snapshot ? buildScenes(snapshot, only) : [];
   return (
     <main>
       {snapshot && scenes.length > 0 ? (
         <Rotator
+          // Another choice of screens starts from the first one.
+          key={only ?? "all"}
           scenes={scenes}
+          sports={snapshot.event.sports.map((sport) => ({
+            sport,
+            name: sports[sport].name,
+          }))}
+          only={only}
           seconds={snapshot.event.display.seconds}
           timezone={snapshot.event.timezone}
-          message={
-            snapshot.event.display.message ||
-            `${snapshot.event.title}${snapshot.event.venue ? `, ${snapshot.event.venue}` : ""}`
-          }
+          message={snapshot.event.display.message || snapshot.event.title}
           brand={<Brand />}
         />
       ) : (
         <div
           data-tv
+          data-page-sport={only}
           className="page grid h-dvh grid-cols-[3fr_2fr] items-center gap-8"
         >
           <div>
             <Brand />
             <h1 className="mt-10 text-display">
-              {snapshot?.event.title ?? "Kite Championship"}
+              {only
+                ? sports[only].name
+                : (snapshot?.event.title ?? "Kite Championship")}
             </h1>
             <p className="mt-6 text-2xl text-muted-foreground">
               {snapshot
@@ -295,7 +348,11 @@ export default async function DisplayPage() {
                 : "The next championship will be announced here."}
             </p>
           </div>
-          <Kite className="h-[70vh] w-full" />
+          {only ? (
+            <SportObject sport={only} className="h-[70vh] w-full" />
+          ) : (
+            <Kite className="h-[70vh] w-full" />
+          )}
         </div>
       )}
       <LiveRefresh revision={snapshot?.revision ?? "none"} />

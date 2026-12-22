@@ -14,6 +14,7 @@ Read this first. Update it at the end of every milestone.
 | 6   | Admin area and score desk                                   | Done  |
 | 7   | TV display                                                  | Done  |
 | 8   | End-to-end tests, visual review, documentation, final audit | Done  |
+| 9   | Clearer interface: champions, sport colours, TV, 3D objects | Done  |
 
 ## Where things are
 
@@ -22,12 +23,14 @@ Read this first. Update it at the end of every milestone.
 - `src/server/views.ts` turns documents into the view objects that pages use. `src/server/public.ts` limits them to published data. `src/server/workspace.ts` loads them for the admin area.
 - `src/components/scoring`: one score form per sport. `draft.ts` holds unsaved scores.
 - `src/components/admin/run.tsx`: `useRun()` calls a Server Action, shows the outcome and asks before scores are cleared.
+- `src/lib/progress.ts` says how far a competition is, who leads and who won. The event cards, the step path and the podium use it.
+- `src/components/brand/three`: one moving 3D object per sport and the kite. `src/lib/physics.ts` holds their physics.
 - `tests/integration` runs the services against a real replica set. `tests/e2e` runs the production build with demo data.
 
 ## Good to know
 
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
-- Work happens on the branch `kite-championship`. `main` still holds only the first commit. Commit and push when the user asks.
+- Work happens on the branch `kite-championship`. The interface changes of milestone 9 are on `ui-issues`. `main` still holds only the first commit. Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
 - The demo draw is the same every time. Browser tests rely on some of its matches. A change to `scripts/seed-demo.ts` or to the draws can change who plays whom.
 - An organiser's order for a tie counts only for exactly the players it was made for (`tieDecisions`).

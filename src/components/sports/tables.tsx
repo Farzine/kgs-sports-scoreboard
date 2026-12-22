@@ -81,12 +81,29 @@ export function Standings({ competition }: { competition: CompetitionView }) {
           />
         ))}
       </div>
-      <p className="mt-6 max-w-2xl text-sm text-muted-foreground">
-        {tables.some((table) => table.qualifiers) &&
-          `The top ${structure.qualifiersPerGroup} of each group reach the knockout. `}
-        {structure.tiebreakers.length > 0 &&
-          `Level on points: ${structure.tiebreakers.map((key) => ways[key]).join(", then ")}.`}
-      </p>
+      <div className="mt-5 flex flex-wrap items-start gap-x-8 gap-y-2 text-sm text-muted-foreground">
+        {tables.some((table) => table.qualifiers) && (
+          <p className="flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className="size-4 rounded-sm border-l-3 border-primary bg-primary/20"
+            />
+            Top {structure.qualifiersPerGroup} go on to the knockout
+          </p>
+        )}
+        {structure.tiebreakers.length > 0 && (
+          <details>
+            <summary className="hover:text-foreground">
+              What if points are level?
+            </summary>
+            <p className="mt-1.5 max-w-prose">
+              Then{" "}
+              {structure.tiebreakers.map((key) => ways[key]).join(", then ")}{" "}
+              decides.
+            </p>
+          </details>
+        )}
+      </div>
     </>
   );
 }

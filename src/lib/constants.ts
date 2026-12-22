@@ -80,5 +80,5 @@ export const COMPETITION_STATUS_LABELS = {
   setup: "Setting up",
   ready: "Ready to play",
   live: "In progress",
-  completed: "Final",
+  completed: "Finished",
 } as const;

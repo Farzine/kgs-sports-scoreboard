@@ -7,10 +7,10 @@ test("a live score reaches the public page by itself", async ({
 }) => {
   await signIn(page);
   const visitor = await browser.newPage();
-  await visitor.goto("/sports/fifa?competition=fifa-singles&view=live");
+  await visitor.goto("/sports/fifa?competition=fifa-singles");
   const card = visitor
     .getByRole("main")
-    .getByRole("link")
+    .getByRole("article")
     .filter({ hasText: "Imtiaz Alam" });
   await expect(card).toBeVisible();
 
@@ -86,7 +86,7 @@ test("a FIFA knockout goes to penalties, advances and can be corrected", async (
   await expect(dialog.getByRole("listitem").first()).toContainText("Final");
   await dialog.getByRole("button", { name: "Save and clear them" }).click();
   await expect(panel.getByText("Ishrat Jahan won")).toBeVisible();
-  await page.goto("/sports/fifa?competition=fifa-test-cup&view=schedule");
+  await page.goto("/sports/fifa?competition=fifa-test-cup&view=matches");
   await expect(
     page
       .getByRole("link")
@@ -199,10 +199,6 @@ test("runs a time trial from first time to champion", async ({ page }) => {
   ).toContainText("Saif Mahmud");
   await page.goto("/leaderboard");
   await expect(
-    page
-      .getByRole("listitem")
-      .filter({ hasText: "Saif Mahmud" })
-      .or(page.getByRole("row").filter({ hasText: "Saif Mahmud" }))
-      .first(),
+    page.getByRole("listitem").filter({ hasText: "Saif Mahmud" }).last(),
   ).toContainText("10");
 });

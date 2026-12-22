@@ -137,6 +137,10 @@ export function DisplayForm({
         );
       }}
     >
+      <p className="text-sm text-muted-foreground">
+        Every screen shows one sport. To keep a TV on one sport, open the TV
+        display and click that sport at the bottom.
+      </p>
       <div>
         <p className="mb-2 text-sm font-semibold">What is shown, in order</p>
         <OrderList

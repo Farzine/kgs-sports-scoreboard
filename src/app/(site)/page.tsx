@@ -2,11 +2,10 @@ import Link from "next/link";
 import { Emblem } from "@/components/brand/emblem";
 import { Kite } from "@/components/brand/kite";
 import { Empty, Section } from "@/components/site/section";
-import { SportsTail } from "@/components/site/sports-tail";
-import { Leaderboard } from "@/components/sports/leaderboard";
+import { ChampionBanner } from "@/components/sports/champion-banner";
+import { EventBoard } from "@/components/sports/event-board";
 import { MatchGrid } from "@/components/sports/match-card";
 import { Scoreboard } from "@/components/sports/scoreboard";
-import { Podium } from "@/components/sports/podium";
 import { Button } from "@/components/ui/button";
 import { highlights } from "@/lib/highlights";
 import {
@@ -14,7 +13,6 @@ import {
   liveMatches,
   nextMatches,
   recentMatches,
-  sportPath,
 } from "@/lib/select";
 import { formatDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -47,10 +45,12 @@ export default async function Home() {
   const star = live
     .filter((match) => match.sides.length)
     .toSorted((x, y) => weight(y) - weight(x))[0];
-  const next = nextMatches(matches).slice(0, 6);
-  const recent = recentMatches(matches).slice(0, 6);
+  const next = nextMatches(matches).slice(0, 3);
+  const recent = recentMatches(matches).slice(0, 3);
   const best = highlights(competitions);
-  const finished = competitions.filter((item) => item.status === "completed");
+  const finished = competitions.filter(
+    (item) => item.status === "completed",
+  ).length;
   const { timezone } = event;
 
   return (
@@ -58,8 +58,8 @@ export default async function Home() {
       <section className="relative page overflow-x-clip">
         <div
           className={cn(
-            "relative z-10 max-w-4xl pt-12 lg:pt-20",
-            live.length ? "pb-4 lg:pb-14" : "pb-16 lg:pb-32",
+            "relative z-10 max-w-4xl pt-10 lg:pt-16",
+            "pb-6 lg:pb-16",
           )}
         >
           <h1 className="text-display md:max-w-[62%]">{event.title}</h1>
@@ -98,7 +98,7 @@ export default async function Home() {
             )}
           </div>
         </div>
-        <Kite className="pointer-events-none absolute -top-6 -right-6 h-56 w-48 opacity-30 md:top-6 md:right-0 md:h-[21rem] md:w-[18rem] md:opacity-100 lg:h-[29rem] lg:w-[25rem] xl:right-4 xl:h-[36rem] xl:w-[31rem]" />
+        <Kite className="pointer-events-none absolute -top-6 -right-6 h-56 w-48 opacity-30 md:pointer-events-auto md:top-2 md:right-0 md:h-[24rem] md:w-[20rem] md:opacity-100 lg:h-[31rem] lg:w-[26rem] xl:right-4 xl:h-[35rem] xl:w-[30rem]" />
       </section>
 
       {live.length > 0 && (
@@ -117,13 +117,28 @@ export default async function Home() {
         </Section>
       )}
 
-      <section aria-label="Sports" className="page mt-14 lg:mt-28">
-        <SportsTail
-          sports={event.sports}
-          competitions={competitions}
-          timezone={timezone}
-        />
-      </section>
+      {competitions.length > 0 && (
+        <Section
+          title={
+            finished === competitions.length ? "Champions" : "Who is winning"
+          }
+        >
+          <EventBoard competitions={competitions} timezone={timezone} />
+        </Section>
+      )}
+
+      {leaderboard && leaderboard.length > 0 && (
+        <Section
+          title="Overall ranking"
+          link={{ href: "/leaderboard", label: "Full ranking" }}
+        >
+          <ChampionBanner
+            rows={leaderboard}
+            finished={finished}
+            total={competitions.length}
+          />
+        </Section>
+      )}
 
       {event.status !== "completed" && (
         <Section
@@ -155,9 +170,9 @@ export default async function Home() {
               <li
                 key={item.sport}
                 data-sport={item.sport}
-                className="flex items-center gap-4 bg-card p-5 outline-1 outline-border lg:flex-col lg:items-start"
+                className="flex items-center gap-4 bg-card p-5 outline-1 outline-border"
               >
-                <Emblem sport={item.sport} className="size-9" />
+                <Emblem sport={item.sport} className="size-14" />
                 <span className="min-w-0">
                   <span className="block score text-4xl text-sport">
                     {item.value}
@@ -172,40 +187,6 @@ export default async function Home() {
               </li>
             ))}
           </ul>
-        </Section>
-      )}
-
-      {leaderboard && (
-        <Section
-          title="Championship"
-          link={
-            leaderboard.length > 5
-              ? { href: "/leaderboard", label: "Full table" }
-              : undefined
-          }
-        >
-          {leaderboard.length ? (
-            <div className="grid items-end gap-10 lg:grid-cols-2">
-              <Leaderboard rows={leaderboard.slice(0, 5)} compact />
-              {finished[0] && (
-                <div>
-                  <h3 className="mb-6 text-center text-lg">
-                    <Link
-                      href={sportPath(finished[0])}
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {finished[0].name}
-                    </Link>
-                  </h3>
-                  <Podium competition={finished[0]} />
-                </div>
-              )}
-            </div>
-          ) : (
-            <Empty>
-              Points are awarded when the first competition is final.
-            </Empty>
-          )}
         </Section>
       )}
     </>
