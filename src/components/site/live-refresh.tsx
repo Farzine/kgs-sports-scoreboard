@@ -5,10 +5,13 @@ import { useEffect, useRef, useState } from "react";
 
 const FAST = 2000;
 const SLOW = 15_000;
+/** Pages do not all ask for the new score in the same instant. */
+const SPREAD = 150;
 
 /**
- * Keeps an open page up to date. It asks a tiny cached endpoint whether
- * anything changed and only then renders the page again on the server.
+ * Keeps an open page up to date. The server says when something changed, and
+ * only then is the page rendered again. If that connection is not possible, the
+ * page asks a tiny cached endpoint every two seconds instead.
  */
 export function LiveRefresh({ revision }: { revision: string }) {
   const router = useRouter();
@@ -21,8 +24,24 @@ export function LiveRefresh({ revision }: { revision: string }) {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
+    let source: EventSource | undefined;
     let failures = 0;
     let stopped = false;
+
+    function see(latest: string) {
+      failures = 0;
+      setOffline(false);
+      if (latest === shown.current) return;
+      shown.current = latest;
+      setTimeout(() => !stopped && router.refresh(), Math.random() * SPREAD);
+    }
+
+    function listen() {
+      if (document.hidden) return;
+      if (source && source.readyState !== EventSource.CLOSED) return;
+      source = new EventSource("/api/live/stream");
+      source.onmessage = (event) => see(event.data);
+    }
 
     async function check() {
       clearTimeout(timer);
@@ -31,42 +50,46 @@ export function LiveRefresh({ revision }: { revision: string }) {
           signal: AbortSignal.timeout(8000),
         });
         if (!response.ok) throw new Error(String(response.status));
-        const { revision: latest } = await response.json();
-        failures = 0;
-        setOffline(false);
-        if (latest !== shown.current) {
-          shown.current = latest;
-          router.refresh();
-        }
+        see((await response.json()).revision);
+        listen();
       } catch {
         failures++;
         if (failures > 2) setOffline(true);
       }
       if (stopped) return;
-      const pause = document.hidden ? SLOW : FAST;
-      // Spread out, so that all viewers do not ask at the same moment.
+      // With an open stream this only makes sure that nothing was missed.
+      const open = source?.readyState === EventSource.OPEN;
+      const pause = document.hidden || (open && !failures) ? SLOW : FAST;
       const wait = Math.min(pause * 2 ** Math.min(failures, 3), SLOW);
+      // Spread out, so that all viewers do not ask at the same moment.
       timer = setTimeout(check, wait * (0.85 + Math.random() * 0.3));
     }
 
-    const wake = () => {
-      if (!document.hidden) void check();
+    // A browser allows few connections per site, so a page nobody looks at
+    // gives its own back.
+    const visibility = () => {
+      if (document.hidden) source?.close();
+      else void check();
     };
+    listen();
     timer = setTimeout(check, FAST);
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("online", check);
+    window.addEventListener("offline", check);
     return () => {
       stopped = true;
       clearTimeout(timer);
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("online", wake);
+      source?.close();
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", check);
+      window.removeEventListener("offline", check);
     };
   }, [router]);
 
   return (
     <div role="status" className="contents">
       {offline && (
-        <p className="fixed inset-x-4 bottom-4 z-50 mx-auto w-fit rounded-md border border-input bg-popover px-4 py-3 text-sm">
+        <p className="fixed inset-x-4 bottom-20 z-50 mx-auto w-fit rounded-md border border-input bg-popover px-4 py-3 text-sm lg:bottom-4">
           Connection lost. Scores may be out of date until it is back.
         </p>
       )}

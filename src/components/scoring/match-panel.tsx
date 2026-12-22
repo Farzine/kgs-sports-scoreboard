@@ -73,7 +73,8 @@ export function MatchPanel(props: Props) {
     >
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border p-4 sm:px-6">
         <Emblem sport={match.sport} className="size-10" />
-        <div className="min-w-0 flex-1">
+        {/* On a phone the names get a row of their own. */}
+        <div className="min-w-0 flex-1 max-sm:order-1 max-sm:basis-full">
           <h2 className="text-lg leading-tight">
             {match.sides.length
               ? match.sides.map((side) => side.name).join(" v ")
@@ -96,7 +97,7 @@ export function MatchPanel(props: Props) {
         )}
         <Link
           href={`/matches/${match.id}`}
-          className="grid size-11 place-items-center text-muted-foreground hover:text-foreground"
+          className="grid size-11 place-items-center text-muted-foreground hover:text-foreground max-sm:-my-2 max-sm:-mr-2 max-sm:ml-auto"
           aria-label="Open the public page of this match"
           title="Public page"
         >
@@ -104,7 +105,8 @@ export function MatchPanel(props: Props) {
         </Link>
       </header>
 
-      <div className="p-4 sm:p-6">
+      {/* The fields follow the width of the panel, not of the screen. */}
+      <div className="@container p-4 sm:p-6">
         {match.result?.type === "bye" ? (
           <p>This is a bye. The player goes straight to the next round.</p>
         ) : !known ? (
@@ -204,7 +206,7 @@ function Duel({ match, rules }: Props) {
         names={names}
         mustDecide={mustDecide}
       />
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 pt-4 pb-4 sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 pt-4 pb-4 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 max-md:[@media(max-height:44rem)]:static">
         <div className="min-w-0 flex-1 basis-52">
           {(match.score !== null || state.state !== "saved") && (
             <SaveState draft={state} />
@@ -317,7 +319,7 @@ function Round({ match, rules }: Props) {
             />
           ))}
       </ul>
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-4 sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-4 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 max-md:[@media(max-height:44rem)]:static">
         <p className="min-w-0 flex-1 basis-52 text-sm text-muted-foreground">
           {open.length
             ? `Missing: ${open
@@ -586,7 +588,7 @@ function Extras({ match, can }: { match: MatchView; can: Props["can"] }) {
             <Button
               key={side}
               variant="secondary"
-              className="h-auto min-h-11 whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
               pending={pending}
               onClick={() =>
                 run(

@@ -33,7 +33,7 @@ export class Draft<T> {
     private save: Save<T>,
     /** Why this value cannot be saved yet, or null. */
     private check: (value: T) => string | null,
-    private delay = 600,
+    private delay = 250,
   ) {
     this.snapshot = { value, version, state: "saved", message: "" };
   }

@@ -17,13 +17,17 @@ export function LinkTabs({
   className?: string;
 }) {
   const active = useRef<HTMLAnchorElement>(null);
-  // On a phone the chosen tab can be outside the row.
+  // On a phone the chosen tab can be outside the row. Only the row may move:
+  // scrollIntoView would also pull the page down to the tabs.
   useEffect(() => {
-    active.current?.scrollIntoView({ block: "nearest", inline: "center" });
+    const tab = active.current?.parentElement;
+    const row = tab?.parentElement;
+    if (tab && row)
+      row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
   }, [current]);
   return (
     <nav aria-label={label} className={cn("border-b border-border", className)}>
-      <ul className="-mb-px flex [scrollbar-width:none] overflow-x-auto">
+      <ul className="relative -mb-px flex [scrollbar-width:none] overflow-x-auto">
         {tabs.map(({ key, name, href }) => (
           <li key={key}>
             <Link
@@ -31,7 +35,7 @@ export function LinkTabs({
               href={href}
               scroll={false}
               aria-current={key === current ? "page" : undefined}
-              className="flex h-12 items-center border-b-2 border-transparent px-4 font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
+              className="flex h-12 items-center border-b-4 border-transparent px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
             >
               {name}
             </Link>

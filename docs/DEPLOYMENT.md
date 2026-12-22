@@ -41,7 +41,11 @@ The command names the database and asks before it writes. There is no default ac
 
 ## Load
 
-Open pages ask `/api/live` for a revision number about every two seconds. Vercel's CDN answers for one second, so the database sees about one small read per second and region, however many people watch. A page is only rendered again after a change.
+Open pages hold a connection to `/api/live/stream` and hear about a change at once. Each server needs one change stream on the database, however many people watch. A page is only rendered again after a change.
+
+Change streams need a replica set, which every Atlas cluster is. Without one the server asks the database once a second instead.
+
+On Vercel an open connection keeps a function running. With Fluid compute many connections share one function, and waiting uses almost no CPU time, but the memory counts while people watch. Look at the usage page after the first event. To go back to polling only, delete `src/app/api/live/stream`: pages then ask `/api/live` every two seconds by themselves, and Vercel's CDN answers most of them.
 
 If the live endpoint fails, pages keep what they show, say that the connection is lost and keep trying.
 

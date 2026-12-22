@@ -1,10 +1,14 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   CircleGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
   RepeatWrapping,
   Shape,
   SphereGeometry,
@@ -80,7 +84,7 @@ function wheel() {
   disc.position.y = 0.02;
   const caliper = solid(
     new BoxGeometry(0.09, 0.05, 0.16),
-    paint("#d5380d", 0.4),
+    paint("#1fd6ff", 0.4),
   );
   caliper.position.set(0.13, 0.03, 0);
   const group = new Group();
@@ -89,15 +93,15 @@ function wheel() {
 }
 
 export function car() {
-  const colour = paint("#ff8a12", 0.32, {
-    metalness: 0.35,
+  const colour = paint("#f0107a", 0.28, {
+    metalness: 0.55,
     clearcoat: 1,
     clearcoatRoughness: 0.05,
   });
   const black = paint("#0e0c0b", 0.5);
   const glass = paint("#0a0d12", 0.08, { clearcoat: 1 });
   const lamp = paint("#ffffff", 0.2, {
-    emissive: "#fff3d6",
+    emissive: "#e8fbff",
     emissiveIntensity: 1.6,
   });
   const red = paint("#3a0503", 0.3, {
@@ -248,6 +252,28 @@ export function car() {
   box([0.4, 0.14, 1.4], [-2.0, 0.3, 0], black, -0.25);
 
   const group = new Group();
+  // Neon tubes under the sills. They light the road, not the body.
+  const glow = new Mesh(
+    new PlaneGeometry(5.6, 3.4),
+    new MeshBasicMaterial({
+      map: picture(256, (c) => {
+        const light = c.createRadialGradient(128, 128, 20, 128, 128, 128);
+        light.addColorStop(0, "#1fd6ff");
+        light.addColorStop(0.45, "#1fa8ffb0");
+        light.addColorStop(0.75, "#7a35ff50");
+        light.addColorStop(1, "#7a35ff00");
+        c.fillStyle = light;
+        c.fillRect(0, 0, 256, 256);
+      }),
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  );
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = 0.012;
+  group.add(glow);
   const wheels = AXLES.flatMap((x) =>
     [-1, 1].map((side) => {
       const { group: corner, spinning } = wheel();
@@ -260,20 +286,20 @@ export function car() {
     }),
   );
   group.add(body);
-  return { group, body, wheels, brakes: red };
+  return { group, body, wheels, brakes: red, glow };
 }
 
 const ROAD = 5.4;
 
 function road() {
   const map = picture(1024, (c) => {
-    c.fillStyle = "#26231f";
+    c.fillStyle = "#1b1826";
     c.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 40_000; i++) {
       c.fillStyle = i % 2 ? "#ffffff12" : "#00000030";
       c.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
     }
-    c.fillStyle = "#f2e9da";
+    c.fillStyle = "#eef6ff";
     // Lane marks repeat twice, so the picture can run on without a seam.
     for (const x of [120, 632]) {
       c.fillRect(x, 292, 270, 13);
@@ -283,13 +309,14 @@ function road() {
   map.wrapS = map.wrapT = RepeatWrapping;
   const ground = solid(
     new CircleGeometry(ROAD / 2, 96),
-    paint("#ffffff", 0.95, { map }),
+    // Wet asphalt, as after rain.
+    paint("#ffffff", 0.42, { map, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.castShadow = false;
   const edge = solid(
     new CylinderGeometry(ROAD / 2, ROAD / 2, 0.08, 96, 1, true),
-    paint("#ff9a2e", 0.5),
+    paint("#1fd6ff", 0.5, { emissive: "#1fd6ff", emissiveIntensity: 0.35 }),
   );
   edge.position.y = -0.041;
   return { ground, edge, map };
@@ -297,7 +324,7 @@ function road() {
 
 /** A car at speed: it accelerates, brakes and changes lanes on its springs. */
 export const carShow: Build = (scene) => {
-  const { group, body, wheels, brakes } = car();
+  const { group, body, wheels, brakes, glow } = car();
   const { ground, edge, map } = road();
   scene.add(group, ground, edge);
 
@@ -323,7 +350,7 @@ export const carShow: Build = (scene) => {
       width: 5.5,
       height: 3.3,
     },
-    rim: "#ffb45c",
+    rim: "#35d8ff",
     step(dt) {
       if ((next -= dt) < 0) change();
       // No road car speeds up or brakes harder than this.
@@ -349,6 +376,8 @@ export const carShow: Build = (scene) => {
       const heading = Math.atan2(-sideways.speed, speed) * 1.5;
       group.rotation.y = heading;
       body.position.y = heave.value;
+      // The tubes flicker a little with the engine.
+      glow.material.opacity = 0.78 + Math.sin(way * 2.3) * 0.07;
       body.rotation.set(roll.value, 0, pitch.value);
       for (const { steer, front } of wheels)
         if (front) steer.rotation.y = heading * 2.5;

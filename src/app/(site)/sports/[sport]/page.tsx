@@ -1,8 +1,8 @@
 import { Info, Trophy, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SportObject } from "@/components/brand/live-object";
+import { PageMotion } from "@/components/site/page-motion";
 import { Empty } from "@/components/site/section";
 import { Bracket } from "@/components/sports/bracket";
 import { MatchGrid } from "@/components/sports/match-card";
@@ -10,6 +10,8 @@ import { Podium } from "@/components/sports/podium";
 import { Scoreboard } from "@/components/sports/scoreboard";
 import { StepPath } from "@/components/sports/step-path";
 import { Standings } from "@/components/sports/tables";
+import { LiveBadge } from "@/components/ui/badge";
+import { QuickLink } from "@/components/ui/quick-link";
 import { LinkTabs } from "@/components/ui/tabs";
 import { steps } from "@/lib/progress";
 import { bySchedule, liveMatches, recentMatches } from "@/lib/select";
@@ -62,83 +64,95 @@ export default async function SportPage({ params, searchParams }: Props) {
   const link = (slug: string, key?: string) =>
     `/sports/${sport}?competition=${slug}${key ? `&view=${key}` : ""}`;
 
+  const playing = liveMatches(mine.flatMap((item) => item.matches)).length;
+
   return (
-    <div data-sport={sport} data-page-sport={sport}>
-      <section className="border-b-4 border-sport bg-secondary">
-        <div className="page grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-6 py-6 sm:grid-cols-[minmax(0,1fr)_9rem] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:py-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
-          <h1 className="text-title text-sport md:self-end">
-            {sports[sport].name}
-          </h1>
-          <SportObject
-            sport={sport}
-            className="aspect-square w-full md:row-span-2 md:aspect-auto md:h-72 xl:h-80"
-          />
-          <div className="col-span-2 mt-4 space-y-4 md:col-span-1 md:self-start">
-            {mine.length > 1 && (
-              <nav aria-label="Competitions">
-                <ul className="flex flex-wrap gap-2">
-                  {mine.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        href={link(item.slug)}
-                        aria-current={item === competition ? "page" : undefined}
-                        className="flex h-11 items-center gap-2 rounded-full border border-input px-4 text-sm font-semibold hover:bg-card aria-[current]:border-sport aria-[current]:bg-sport aria-[current]:text-primary-foreground"
-                      >
-                        {item.status === "completed" && (
-                          <Trophy className="size-4" aria-label="Finished" />
-                        )}
-                        {item.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
-            {competition && (
-              <>
-                <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                  <span className="flex items-center gap-2">
-                    <Users className="size-4.5 text-sport" aria-hidden />
-                    {plural(
-                      competition.entries.length,
-                      competition.entryKind === "solo"
-                        ? sports[sport].entryNoun
-                        : competition.entryKind,
-                    )}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Trophy className="size-4.5 text-sport" aria-hidden />
-                    {FORMAT_LABELS[competition.format]}
-                  </span>
-                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Info className="size-4.5 shrink-0" aria-hidden />
-                    {competition.rulesText}
-                  </span>
-                </p>
-                {competition.matches.length > 0 && (
-                  <StepPath
-                    steps={steps(competition)}
-                    finished={competition.status === "completed"}
-                  />
-                )}
-              </>
-            )}
+    <PageMotion>
+      <div data-sport={sport} data-page-sport={sport}>
+        <section className="striped relative isolate overflow-clip border-b border-border bg-card">
+          <span aria-hidden className="absolute inset-0 -z-10 patterned" />
+          <div className="page grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-6 py-6 sm:grid-cols-[minmax(0,1fr)_9rem] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:py-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+            <div className="space-y-3 md:self-end">
+              {playing > 0 && (
+                <LiveBadge className="text-base">{playing} live</LiveBadge>
+              )}
+              <h1 className="animate-rise sporty text-display break-words">
+                {sports[sport].name}
+              </h1>
+            </div>
+            <SportObject
+              sport={sport}
+              className="aspect-square w-full md:row-span-2 md:aspect-auto md:h-72 xl:h-80"
+            />
+            <div className="col-span-2 mt-4 space-y-4 md:col-span-1 md:self-start">
+              {mine.length > 1 && (
+                <nav aria-label="Competitions">
+                  <ul className="flex flex-wrap gap-2">
+                    {mine.map((item) => (
+                      <li key={item.id}>
+                        <QuickLink
+                          href={link(item.slug)}
+                          aria-current={
+                            item === competition ? "page" : undefined
+                          }
+                          className="flex h-11 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-semibold transition-colors hover:border-sport aria-[current]:border-sport aria-[current]:bg-sport aria-[current]:text-primary-foreground"
+                        >
+                          {item.status === "completed" && (
+                            <Trophy className="size-4" aria-label="Finished" />
+                          )}
+                          {item.name}
+                        </QuickLink>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+              {competition && (
+                <>
+                  <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                    <span className="flex items-center gap-2">
+                      <Users className="size-4.5 text-sport" aria-hidden />
+                      {plural(
+                        competition.entries.length,
+                        competition.entryKind === "solo"
+                          ? sports[sport].entryNoun
+                          : competition.entryKind,
+                      )}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <Trophy className="size-4.5 text-sport" aria-hidden />
+                      {FORMAT_LABELS[competition.format]}
+                    </span>
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Info className="size-4.5 shrink-0" aria-hidden />
+                      {competition.rulesText}
+                    </span>
+                  </p>
+                  {competition.matches.length > 0 && (
+                    <StepPath
+                      steps={steps(competition)}
+                      finished={competition.status === "completed"}
+                    />
+                  )}
+                </>
+              )}
+            </div>
           </div>
+        </section>
+        <div className="page mt-8">
+          {competition ? (
+            <Competition
+              competition={competition}
+              timezone={timezone}
+              wanted={query.view}
+              link={(key) => link(competition.slug, key)}
+            />
+          ) : (
+            <Empty>Players and matches will appear here soon.</Empty>
+          )}
         </div>
-      </section>
-      <div className="page mt-8">
-        {competition ? (
-          <Competition
-            competition={competition}
-            timezone={timezone}
-            wanted={query.view}
-            link={(key) => link(competition.slug, key)}
-          />
-        ) : (
-          <Empty>Players and matches will appear here soon.</Empty>
-        )}
       </div>
-    </div>
+    </PageMotion>
   );
 }
 
@@ -233,7 +247,7 @@ function Matches({
         ({ name, list }) =>
           list.length > 0 && (
             <section key={name}>
-              <h2 className="mb-4 text-heading">{name}</h2>
+              <h2 className="mb-4 sporty text-heading">{name}</h2>
               <MatchGrid matches={list} timezone={timezone} context="round" />
             </section>
           ),

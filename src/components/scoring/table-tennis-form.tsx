@@ -48,7 +48,7 @@ export function TableTennisForm({
         </p>
         <div className="grid grid-cols-2 gap-3">
           {SIDES.map((side) => (
-            <div key={side} className="grid gap-2">
+            <div key={side} className="grid min-w-0 grid-cols-1 gap-2">
               <button
                 type="button"
                 disabled={winner !== null}
@@ -68,6 +68,7 @@ export function TableTennisForm({
               </button>
               <Button
                 variant="secondary"
+                className="px-2"
                 onClick={() => onChange(removePoint(value, side))}
                 disabled={!last || last[side] === 0}
                 aria-label={`Take back a point from ${names[side]}`}
@@ -87,7 +88,7 @@ export function TableTennisForm({
             return (
               <div
                 key={index}
-                className="grid w-fit grid-cols-[4.5rem_5rem_auto_5rem] items-center gap-3"
+                className="grid max-w-76 grid-cols-[4rem_minmax(0,5rem)_auto_minmax(0,5rem)] items-center gap-3"
               >
                 <span className="text-sm text-muted-foreground">
                   Game {index + 1}

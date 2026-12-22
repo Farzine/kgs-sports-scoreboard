@@ -3,8 +3,10 @@ import {
   CircleCheck,
   ClipboardPen,
   ExternalLink,
+  Radio,
   Trophy,
   UserPlus,
+  Users,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -27,32 +29,43 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage() {
   const workspace = await getWorkspace();
   if (!workspace.event) redirect("/admin/events");
-  const { user, event, competitions, canManage } = await getDesk();
-  const [{ participants }, audit] = await Promise.all([
-    listParticipants(user, event.id),
-    listAudit(user, event.id, { kind: "all", person: "", page: 1 }),
-  ]);
+  const { user } = workspace;
+  const event = workspace.event;
+  const [{ competitions, canManage }, { participants }, audit] =
+    await Promise.all([
+      getDesk(),
+      listParticipants(user, event.id),
+      listAudit(user, event.id, { kind: "all", person: "", page: 1 }),
+    ]);
   const matches = allMatches(competitions).filter((match) => !isBye(match));
   const live = liveMatches(matches);
   const done = matches.filter((match) => match.status === "completed").length;
   const todo = attention(competitions);
 
   const counts = [
-    { label: "Live matches", value: live.length, href: "/admin/matches" },
+    {
+      label: "Live matches",
+      value: live.length,
+      href: "/admin/matches",
+      icon: Radio,
+    },
     {
       label: "Matches played",
       value: `${done}/${matches.length}`,
       href: "/admin/matches?show=done",
+      icon: ClipboardPen,
     },
     {
       label: "Competitions",
       value: competitions.length,
       href: "/admin/competitions",
+      icon: Trophy,
     },
     {
       label: "Participants",
       value: participants.length,
       href: "/admin/participants",
+      icon: Users,
     },
   ];
   const quick = [
@@ -96,14 +109,20 @@ export default async function DashboardPage() {
           ? "This event is on the public site."
           : "This event is not on the public site."}
       </PageTitle>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {counts.map(({ label, value, href }) => (
-          <li key={label}>
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {counts.map(({ label, value, href, icon: Icon }) => (
+          <li key={label} className="grid min-w-0">
             <Link
               href={href}
-              className="block rounded-lg border border-border bg-card p-4 hover:border-input"
+              className="group block rounded-lg border border-border bg-card p-4 transition-colors hover:border-primary"
             >
-              <span className="block score text-4xl">{value}</span>
+              <span className="flex items-start justify-between gap-2">
+                <span className="score text-4xl">{value}</span>
+                <Icon
+                  aria-hidden
+                  className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary max-[22rem]:hidden"
+                />
+              </span>
               <span className="mt-2 block text-sm text-muted-foreground">
                 {label}
               </span>
@@ -113,13 +132,13 @@ export default async function DashboardPage() {
       </ul>
       <section className="mt-8">
         <h2 className="sr-only">Quick actions</h2>
-        <ul className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
           {quick.map(({ href, label, icon: Icon }) => (
-            <li key={label}>
+            <li key={label} className="grid">
               <Button
                 asChild
                 variant="secondary"
-                className="w-full justify-start whitespace-normal"
+                className="h-auto min-h-12 w-full justify-start py-2 text-left whitespace-normal"
               >
                 <Link href={href}>
                   <Icon aria-hidden /> {label}

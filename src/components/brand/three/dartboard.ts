@@ -43,8 +43,8 @@ export function dartboard() {
   const layers = {
     black: [] as BufferGeometry[],
     cream: [] as BufferGeometry[],
-    violet: [] as BufferGeometry[],
-    indigo: [] as BufferGeometry[],
+    red: [] as BufferGeometry[],
+    green: [] as BufferGeometry[],
   };
   const beds = [
     [OUTER_BULL, TREBLE[0]],
@@ -59,28 +59,28 @@ export function dartboard() {
       const scoring = bed % 2 === 1;
       const even = i % 2 === 0;
       layers[
-        scoring ? (even ? "violet" : "indigo") : even ? "black" : "cream"
+        scoring ? (even ? "red" : "green") : even ? "black" : "cream"
       ].push(ring);
     });
   });
-  layers.indigo.push(new RingGeometry(BULL, OUTER_BULL, 40));
-  layers.violet.push(new CircleGeometry(BULL, 32));
+  layers.green.push(new RingGeometry(BULL, OUTER_BULL, 40));
+  layers.red.push(new CircleGeometry(BULL, 32));
   const colours = {
-    black: "#17141f",
-    cream: "#e6d9bd",
-    violet: "#8a4dff",
-    indigo: "#3d1f9e",
+    black: "#141312",
+    cream: "#ecdcb6",
+    red: "#d11f2a",
+    green: "#0c8a45",
   };
-  for (const key of ["black", "cream", "violet", "indigo"] as const) {
+  for (const key of ["black", "cream", "red", "green"] as const) {
     const bed = solid(mergeGeometries(layers[key]), paint(colours[key], 0.85));
     bed.position.z = 0.0002;
     board.add(bed);
   }
 
   const numbers = picture(1024, (c) => {
-    c.fillStyle = "#100d17";
+    c.fillStyle = "#0e0d0c";
     c.fillRect(0, 0, 1024, 1024);
-    c.fillStyle = "#f4f0ff";
+    c.fillStyle = "#f7f3ea";
     c.font = "600 74px 'Arial Narrow', Arial, sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
@@ -99,17 +99,17 @@ export function dartboard() {
   );
   const back = solid(
     new CylinderGeometry(EDGE, EDGE, 0.038, 96, 1),
-    paint("#0c0a12", 0.7),
+    paint("#0c0b0a", 0.7),
   );
   back.rotation.x = Math.PI / 2;
   back.position.z = -0.0191;
   const rim = solid(
     new TorusGeometry(EDGE, 0.004, 12, 120),
-    paint("#2a2438", 0.35, { metalness: 0.8 }),
+    paint("#33302c", 0.35, { metalness: 0.8 }),
   );
 
   // The wires that part the beds: the "spider".
-  const wire = paint("#d9d6e4", 0.3, { metalness: 0.95 });
+  const wire = paint("#dcdad4", 0.3, { metalness: 0.95 });
   const thin = 0.0007;
   const wires: BufferGeometry[] = [BULL, OUTER_BULL, ...TREBLE, ...DOUBLE].map(
     (radius) => new TorusGeometry(radius, thin, 6, 96).toNonIndexed(),
@@ -131,9 +131,9 @@ export function dartboard() {
 
 /** A steel-tip dart, 15 cm long. The tip is at 0, the flights are at +z. */
 export function dart() {
-  const steel = paint("#c9c7d6", 0.22, { metalness: 1 });
-  const dark = paint("#1b1626", 0.4, { metalness: 0.4 });
-  const flights = paint("#b794ff", 0.5, { side: DoubleSide });
+  const steel = paint("#cfccc4", 0.22, { metalness: 1 });
+  const dark = paint("#151412", 0.4, { metalness: 0.4 });
+  const flights = paint("#e3222d", 0.5, { side: DoubleSide });
   const group = new Group();
   const point = solid(new ConeGeometry(0.0011, 0.032, 12), steel);
   point.rotation.x = -Math.PI / 2;
@@ -230,7 +230,7 @@ export const dartsShow: Build = (scene) => {
       width: 0.5,
       height: 0.5,
     },
-    rim: "#b794ff",
+    rim: "#ffe9c4",
     step(dt) {
       if ((wait -= dt) < 0) next();
       for (const item of darts) {

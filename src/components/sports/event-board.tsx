@@ -1,7 +1,7 @@
 import { Trophy } from "lucide-react";
-import Link from "next/link";
 import { Emblem } from "@/components/brand/emblem";
-import { LiveBadge } from "@/components/ui/badge";
+import { LiveBadge, LiveEdge } from "@/components/ui/badge";
+import { QuickLink } from "@/components/ui/quick-link";
 import { leader, placed, steps, stillIn } from "@/lib/progress";
 import { liveMatches, sportPath } from "@/lib/select";
 import { formatClock } from "@/lib/time";
@@ -52,33 +52,41 @@ function EventCard({
   const { label, text, value } = headline(competition, timezone);
   const now = path.find((step) => step.state === "now");
   return (
-    <Link
+    <QuickLink
       href={sportPath(competition)}
       data-sport={sport}
       className={cn(
-        "flex w-full flex-col overflow-hidden rounded-lg border border-t-4 border-border border-t-sport bg-card p-5 transition-colors hover:bg-secondary",
-        done && "border-x-gold/50 border-b-gold/50",
+        "group striped relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card p-5 pt-6 transition-[translate,border-color] duration-200 hover:-translate-y-1 hover:border-sport",
+        done && "border-gold/50",
       )}
     >
+      {live && <LiveEdge />}
       <span className="flex items-center gap-3">
-        <Emblem sport={sport} className="size-14" />
+        <Emblem
+          sport={sport}
+          className="size-14 transition-transform duration-300 group-hover:scale-115 group-hover:-rotate-6"
+        />
         <span className="min-w-0 flex-1">
-          <span className="block text-lg leading-tight font-bold text-sport">
+          <span className="block sporty text-lg leading-[1.05] text-sport">
             {name}
           </span>
           <span className="text-sm text-muted-foreground">
             {done ? "Finished" : (now?.name ?? "Not started")}
           </span>
         </span>
-        {live && <LiveBadge className="self-start" />}
+        {live && <LiveBadge className="self-start text-xs" />}
       </span>
       <span className="my-4">
         <StepBars steps={path} />
       </span>
       <span className="flex items-center gap-3">
         {done && (
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold text-background">
+          <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gold text-background">
             <Trophy className="size-5.5" aria-hidden />
+            <span
+              aria-hidden
+              className="absolute inset-y-0 left-0 w-1/2 animate-sheen bg-linear-to-r from-transparent via-white/80 to-transparent opacity-0"
+            />
           </span>
         )}
         <span className="min-w-0 flex-1">
@@ -109,7 +117,7 @@ function EventCard({
           })}
         </span>
       )}
-    </Link>
+    </QuickLink>
   );
 }
 
@@ -151,7 +159,7 @@ export function EventBoard({
 }) {
   const decided = (item: CompetitionView) => item.status === "completed";
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {[
         ...competitions.filter(decided),
         ...competitions.filter((item) => !decided(item)),

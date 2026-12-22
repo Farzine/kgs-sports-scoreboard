@@ -1,13 +1,9 @@
 import {
   ACESFilmicToneMapping,
   DirectionalLight,
-  Line,
-  Material,
-  Mesh,
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
-  Texture,
   WebGLRenderer,
   type ColorRepresentation,
 } from "three";
@@ -25,6 +21,8 @@ export interface Show {
   step(dt: number): void;
   /** Puts the parts where the physics left them. */
   draw?(): void;
+  /** The pointer, from -0.5 to 0.5 across the window. */
+  aim?(x: number, y: number): void;
   /** Someone clicked it. */
   poke?(): void;
 }
@@ -32,12 +30,32 @@ export type Build = (scene: Scene) => Show;
 
 const STEP = 1 / 240;
 
-/** Plays a show on `canvas`. Returns a function that removes it. */
-export function mountStage(canvas: HTMLCanvasElement, build: Build) {
+/** A frame that takes longer than this, in milliseconds, is a slow one. */
+const SLOW = 40;
+
+/** What the page tells the stage. */
+export interface Stage {
+  size(width: number, height: number, ratio: number): void;
+  /** Off while the canvas is out of view: nothing is drawn then. */
+  play(on: boolean): void;
+  aim(x: number, y: number): void;
+  poke(): void;
+}
+
+/**
+ * Plays a show on `canvas` and calls `ready` when there is something to see.
+ * It knows nothing about the page, because it runs in a worker.
+ */
+export function mountStage(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  build: Build,
+  ready?: () => void,
+): Stage {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+  // Asking for errors would make the graphics card finish first.
+  renderer.debug.checkShaderErrors = false;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 
   const scene = new Scene();
   const room = new PMREMGenerator(renderer);
@@ -82,15 +100,17 @@ export function mountStage(canvas: HTMLCanvasElement, build: Build) {
 
   const pointer = { x: 0, y: 0 };
   const lean = { x: 0, y: 0 };
-  const follow = (event: PointerEvent) => {
-    pointer.x = event.clientX / innerWidth - 0.5;
-    pointer.y = event.clientY / innerHeight - 0.5;
-  };
-  const poke = () => show.poke?.();
-
   let last = 0;
   let due = 0;
+  let slow = 0;
+  let shown = false;
   function frame(ms: number) {
+    // A weak computer gets fewer pixels instead of fewer frames.
+    slow = Math.max(0, slow + (last && ms - last > SLOW ? 1 : -1));
+    if (slow > 20 && renderer.getPixelRatio() > 0.6) {
+      renderer.setPixelRatio(renderer.getPixelRatio() * 0.75);
+      slow = 0;
+    }
     // After a pause the show goes on, it does not catch up.
     due += Math.min((ms - last) / 1000, 0.05);
     last = ms;
@@ -107,45 +127,36 @@ export function mountStage(canvas: HTMLCanvasElement, build: Build) {
     );
     camera.lookAt(...at);
     renderer.render(scene, camera);
+    if (!shown) ready?.();
+    shown = true;
   }
 
-  const resize = new ResizeObserver(() => {
-    const { clientWidth, clientHeight } = canvas;
-    if (!clientWidth || !clientHeight) return;
-    renderer.setSize(clientWidth, clientHeight, false);
-    camera.aspect = clientWidth / clientHeight;
-    const visible = Math.max(height, width / camera.aspect);
-    camera.fov = (Math.atan(visible / 2 / distance) * 360) / Math.PI;
-    camera.updateProjectionMatrix();
+  let on = false;
+  let compiled = false;
+  const run = () => renderer.setAnimationLoop(on && compiled ? frame : null);
+  void renderer.compileAsync(scene, camera).then(() => {
+    compiled = true;
+    run();
   });
-  resize.observe(canvas);
 
-  // Nothing is drawn while the canvas is out of view.
-  const seen = new IntersectionObserver((entries) =>
-    renderer.setAnimationLoop(entries.at(-1)!.isIntersecting ? frame : null),
-  );
-  seen.observe(canvas);
-  addEventListener("pointermove", follow, { passive: true });
-  canvas.addEventListener("click", poke);
-
-  return () => {
-    removeEventListener("pointermove", follow);
-    canvas.removeEventListener("click", poke);
-    seen.disconnect();
-    resize.disconnect();
-    renderer.setAnimationLoop(null);
-    scene.traverse((part) => {
-      if (!(part instanceof Mesh || part instanceof Line)) return;
-      part.geometry.dispose();
-      for (const material of [part.material].flat() as Material[]) {
-        for (const value of Object.values(material))
-          if (value instanceof Texture) value.dispose();
-        material.dispose();
-      }
-    });
-    key.shadow.dispose();
-    environment.dispose();
-    room.dispose();
-    renderer.dispose();
+  return {
+    size(wide, tall, ratio) {
+      renderer.setPixelRatio(Math.min(ratio, 2));
+      renderer.setSize(wide, tall, false);
+      camera.aspect = wide / tall;
+      const visible = Math.max(height, width / camera.aspect);
+      camera.fov = (Math.atan(visible / 2 / distance) * 360) / Math.PI;
+      camera.updateProjectionMatrix();
+    },
+    play(next) {
+      on = next;
+      run();
+    },
+    aim(x, y) {
+      pointer.x = x;
+      pointer.y = y;
+      show.aim?.(x, y);
+    },
+    poke: () => show.poke?.(),
   };
 }

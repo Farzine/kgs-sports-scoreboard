@@ -21,24 +21,23 @@ const optionalId = (value?: string | null) => (value ? toId(value) : null);
 
 export async function recordAudit(
   user: Pick<CurrentUser, "id" | "name"> | null,
-  input: AuditInput,
+  /** Several entries cost no more time than one. */
+  input: AuditInput | AuditInput[],
   session?: ClientSession,
 ) {
-  await Audits.create(
-    [
-      {
-        action: input.action,
-        summary: input.summary,
-        eventId: optionalId(input.eventId),
-        competitionId: optionalId(input.competitionId),
-        matchId: optionalId(input.matchId),
-        before: input.before ?? null,
-        after: input.after ?? null,
-        userId: optionalId(user?.id),
-        userName: user?.name ?? "System",
-        at: new Date(),
-      },
-    ],
+  await Audits.insertMany(
+    [input].flat().map((item) => ({
+      action: item.action,
+      summary: item.summary,
+      eventId: optionalId(item.eventId),
+      competitionId: optionalId(item.competitionId),
+      matchId: optionalId(item.matchId),
+      before: item.before ?? null,
+      after: item.after ?? null,
+      userId: optionalId(user?.id),
+      userName: user?.name ?? "System",
+      at: new Date(),
+    })),
     { session },
   );
 }
@@ -98,19 +97,17 @@ export async function listAudit(
       userName: new RegExp(escapeRegExp(filter.person), "i"),
     }),
   };
-  const [docs, total] = await Promise.all([
+  const [docs, total, competitions] = await Promise.all([
     Audits.find(query)
       .sort({ at: -1, _id: -1 })
       .skip((filter.page - 1) * PAGE)
       .limit(PAGE)
       .lean(),
     Audits.countDocuments(query),
+    Competitions.find({ eventId: toId(eventId) })
+      .select("name")
+      .lean(),
   ]);
-  const competitions = await Competitions.find({
-    _id: { $in: docs.map((doc) => doc.competitionId) },
-  })
-    .select("name")
-    .lean();
   const names = new Map(
     competitions.map(({ _id, name }) => [String(_id), name]),
   );
@@ -130,6 +127,7 @@ export async function listAudit(
 /** History of one match, newest first. The caller has checked access. */
 export async function matchHistory(matchId: string) {
   idSchema.parse(matchId);
+  await connect();
   const docs = await Audits.find({ matchId: toId(matchId) })
     .sort({ at: -1, _id: -1 })
     .limit(100)

@@ -1,15 +1,11 @@
 import {
-  BufferGeometry,
+  CanvasTexture,
   CylinderGeometry,
-  Float32BufferAttribute,
-  Group,
+  RepeatWrapping,
   SphereGeometry,
+  SRGBColorSpace,
   Vector3,
 } from "three";
-import {
-  mergeGeometries,
-  mergeVertices,
-} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GRAVITY, moveBall, type Ball } from "@/lib/physics";
 import { paint, picture, solid } from "./parts";
 import type { Build } from "./stage";
@@ -17,102 +13,114 @@ import type { Build } from "./stage";
 /** Size 5: 22 cm across. */
 const RADIUS = 0.11;
 
-/** The corners of an icosahedron. A football is one with its corners cut. */
-const CORNERS = [-1, 1].flatMap((a) =>
-  [-1, 1].flatMap((b) => {
-    const c = (b * (1 + Math.sqrt(5))) / 2;
-    return [new Vector3(0, a, c), new Vector3(a, c, 0), new Vector3(c, 0, a)];
-  }),
-);
-const near = (a: Vector3, b: Vector3) => a !== b && a.distanceTo(b) < 2.001;
-const third = (from: Vector3, to: Vector3) => from.clone().lerp(to, 1 / 3);
+/** The middles of the four panels: the corners of a tetrahedron. */
+const PANELS = (
+  [
+    [1, 1, 1],
+    [1, -1, -1],
+    [-1, 1, -1],
+    [-1, -1, 1],
+  ] as const
+).map(([x, y, z]) => {
+  const middle = new Vector3(x, y, z).normalize();
+  const right = new Vector3(0, 1, 0).cross(middle).normalize();
+  return { middle, right, up: middle.clone().cross(right) };
+});
+/** Blue, green and red for the three hosts of 2026, and gold for the cup. */
+const WAVES = [
+  [38, 72, 222],
+  [22, 158, 72],
+  [226, 28, 40],
+] as const;
+const GOLD = [212, 170, 78] as const;
+const WHITE = [248, 249, 250] as const;
 
-/** One leather panel: rounded, with its rim sunk into the seam. */
-function panel(corners: Vector3[]) {
-  const middle = corners
-    .reduce((sum, corner) => sum.add(corner), new Vector3())
-    .normalize();
-  const rim = corners.map((corner) => corner.clone().normalize());
-  const points: number[] = [];
-  const cuts = 9;
-  rim.forEach((a, index) => {
-    const b = rim[(index + 1) % rim.length]!;
-    // `i` steps out from the middle, `j` steps along the side.
-    const at = (i: number, j: number) => {
-      const out = i / cuts;
-      const along = i ? j / i : 0;
-      const sunk = 1 + 0.012 * (1 - out ** 2) - 0.04 * out ** 16;
-      return middle
-        .clone()
-        .lerp(a.clone().lerp(b, along), out * 0.991)
-        .setLength(RADIUS * sunk)
-        .toArray();
-    };
-    for (let i = 0; i < cuts; i++)
-      for (let j = 0; j <= i; j++) {
-        points.push(...at(i, j), ...at(i + 1, j), ...at(i + 1, j + 1));
-        if (j < i)
-          points.push(...at(i, j), ...at(i + 1, j + 1), ...at(i, j + 1));
+/**
+ * The skin of the ball: four panels with curved seams, and three waves of
+ * colour that turn around the middle of each one. Worked out for every spot of
+ * the sphere, so that nothing is squeezed at the poles.
+ */
+function skin(wide = 1280) {
+  const high = wide / 2;
+  const [colour, relief] = [0, 1].map(() => {
+    const canvas = new OffscreenCanvas(wide, high);
+    const context = canvas.getContext("2d")!;
+    return { canvas, context, data: context.createImageData(wide, high) };
+  }) as [Sheet, Sheet];
+  const spot = new Vector3();
+  for (let row = 0; row < high; row++)
+    for (let column = 0; column < wide; column++) {
+      const around = (column / wide) * 2 * Math.PI;
+      const down = ((row + 0.5) / high) * Math.PI;
+      spot.set(
+        -Math.cos(around) * Math.sin(down),
+        Math.cos(down),
+        Math.sin(around) * Math.sin(down),
+      );
+      let [best, second, turn, far] = [-9, -9, 0, 0];
+      for (const { middle, right, up } of PANELS) {
+        const near = spot.dot(middle);
+        const angle = Math.atan2(spot.dot(up), spot.dot(right));
+        // The seams swing out and in three times around a panel.
+        const reach = near + 0.1 * Math.sin(3 * angle + 0.6);
+        if (reach > best) {
+          second = best;
+          best = reach;
+          turn = angle;
+          far = Math.acos(Math.min(1, near));
+        } else if (reach > second) second = reach;
       }
-  });
-  const geometry = mergeVertices(
-    new BufferGeometry().setAttribute(
-      "position",
-      new Float32BufferAttribute(points, 3),
-    ),
-    RADIUS / 5000,
-  );
-  geometry.computeVertexNormals();
-  return geometry;
+      const seam = best - second;
+      const arm = ((((turn + far * 1.25) * 3) / (2 * Math.PI) + 3) %
+        3) as number;
+      const across = Math.abs((arm % 1) - 0.5);
+      const width = 0.07 + 0.3 * Math.min(1, far / 1.05) ** 1.3;
+      const inside = far > 0.2 ? width - across : -1;
+      const ink: readonly [number, number, number] =
+        inside > 0.035
+          ? WAVES[Math.floor(arm) % 3]!
+          : inside > 0
+            ? GOLD
+            : WHITE;
+      const dark = seam < 0.016 ? 0.42 : 1;
+      const at = (row * wide + column) * 4;
+      for (let i = 0; i < 3; i++) colour.data.data[at + i] = ink[i]! * dark;
+      colour.data.data[at + 3] = 255;
+      // Sunk seams, fine grooves and grained leather.
+      const groove =
+        Math.abs(Math.sin(far * 26)) < 0.1 && inside > 0.05 ? 34 : 0;
+      relief.data.data[at] =
+        Math.min(1, seam / 0.05) ** 0.5 * 205 - groove + Math.random() * 22;
+      relief.data.data[at + 3] = 255;
+    }
+  return [colour, relief].map(({ canvas, context, data }, i) => {
+    context.putImageData(data, 0, 0);
+    const texture = new CanvasTexture(canvas);
+    texture.wrapS = RepeatWrapping;
+    texture.anisotropy = 8;
+    if (!i) texture.colorSpace = SRGBColorSpace;
+    return texture;
+  }) as [CanvasTexture<OffscreenCanvas>, CanvasTexture<OffscreenCanvas>];
+}
+interface Sheet {
+  canvas: OffscreenCanvas;
+  context: OffscreenCanvasRenderingContext2D;
+  data: ImageData;
 }
 
-/** Goes round `corners` as seen from outside, so that panels face outwards. */
-function around(corners: Vector3[]) {
-  const axis = corners
-    .reduce((sum, corner) => sum.add(corner), new Vector3())
-    .normalize();
-  const x = corners[0]!.clone().projectOnPlane(axis).normalize();
-  const y = axis.clone().cross(x);
-  const angle = (point: Vector3) => Math.atan2(point.dot(y), point.dot(x));
-  return corners.toSorted((a, b) => angle(a) - angle(b));
-}
-
-/** Twelve pentagons and twenty hexagons, sewn like the real thing. */
+/** A ball of the 2026 kind: white, with waves in blue, green and red. */
 export function football() {
-  const dark = CORNERS.map((corner) =>
-    panel(
-      around(
-        CORNERS.filter((other) => near(corner, other)).map((other) =>
-          third(corner, other),
-        ),
-      ),
-    ),
+  const [map, bumpMap] = skin();
+  return solid(
+    new SphereGeometry(RADIUS, 96, 64),
+    paint("#ffffff", 0.36, {
+      map,
+      bumpMap,
+      bumpScale: 1.6,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.3,
+    }),
   );
-  const light = CORNERS.flatMap((a, i) =>
-    CORNERS.slice(i + 1).flatMap((b, j) =>
-      CORNERS.slice(i + j + 2)
-        .filter((c) => near(a, b) && near(b, c) && near(a, c))
-        .map((c) =>
-          panel(
-            around(
-              [a, b, c].flatMap((from) =>
-                [a, b, c]
-                  .filter((to) => to !== from)
-                  .map((to) => third(from, to)),
-              ),
-            ),
-          ),
-        ),
-    ),
-  );
-  const leather = { clearcoat: 0.5, clearcoatRoughness: 0.35 };
-  const ball = new Group();
-  ball.add(
-    solid(mergeGeometries(light), paint("#f6f8f4", 0.42, leather)),
-    solid(mergeGeometries(dark), paint("#0b2517", 0.38, leather)),
-    solid(new SphereGeometry(RADIUS * 0.972, 48, 32), paint("#0a120d", 0.9)),
-  );
-  return ball;
 }
 
 function pitch() {
@@ -173,7 +181,7 @@ export const footballShow: Build = (scene) => {
       width: 1,
       height: 0.78,
     },
-    rim: "#3fe07f",
+    rim: "#9db8ff",
     step(dt) {
       moveBall(ball, grass, dt);
       if (ball.y <= RADIUS && ball.vy === 0) {

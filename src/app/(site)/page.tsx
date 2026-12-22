@@ -1,11 +1,16 @@
+import { CalendarDays, MapPin } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Emblem } from "@/components/brand/emblem";
 import { Kite } from "@/components/brand/kite";
+import { PageMotion } from "@/components/site/page-motion";
 import { Empty, Section } from "@/components/site/section";
 import { ChampionBanner } from "@/components/sports/champion-banner";
 import { EventBoard } from "@/components/sports/event-board";
 import { MatchGrid } from "@/components/sports/match-card";
 import { Scoreboard } from "@/components/sports/scoreboard";
+import { SportTile } from "@/components/sports/sport-tile";
+import { LiveBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { highlights } from "@/lib/highlights";
 import {
@@ -15,9 +20,10 @@ import {
   recentMatches,
 } from "@/lib/select";
 import { formatDay } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { getSnapshot } from "@/server/public";
 import type { MatchView } from "@/server/views";
+import { sports } from "@/sports";
 
 const weight = (match: MatchView) =>
   (match.stage === "knockout" ? 10 : 0) + match.round;
@@ -26,16 +32,14 @@ export default async function Home() {
   const snapshot = await getSnapshot();
   if (!snapshot)
     return (
-      <div className="page grid items-center gap-10 py-20 md:grid-cols-2">
-        <div>
-          <h1 className="text-title">Kite Championship</h1>
-          <p className="mt-4 text-lg text-muted-foreground">
+      <PageMotion>
+        <Hero title="Kite Championship">
+          <p className="mt-5 max-w-md text-lg text-muted-foreground">
             The next championship has not been announced yet. Its date, sports
             and players will appear here.
           </p>
-        </div>
-        <Kite className="mx-auto aspect-[22/26] w-full max-w-96" />
-      </div>
+        </Hero>
+      </PageMotion>
     );
 
   const { event, competitions, leaderboard } = snapshot;
@@ -53,61 +57,84 @@ export default async function Home() {
   ).length;
   const { timezone } = event;
 
+  const main =
+    event.status === "live"
+      ? live.length
+        ? { href: "#live", label: "Watch live" }
+        : { href: "/schedule", label: "See what is next" }
+      : event.status === "completed" && leaderboard
+        ? { href: "/leaderboard", label: "See the champions" }
+        : { href: "/schedule", label: "See the schedule" };
+
   return (
-    <>
-      <section className="relative page overflow-x-clip">
-        <div
-          className={cn(
-            "relative z-10 max-w-4xl pt-10 lg:pt-16",
-            "pb-6 lg:pb-16",
-          )}
-        >
-          <h1 className="text-display md:max-w-[62%]">{event.title}</h1>
-          <p className="mt-6 max-w-xl text-lg">
-            {formatDay(event.date)}
-            {event.venue && (
-              <span className="block text-muted-foreground">{event.venue}</span>
-            )}
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {event.status === "live" ? (
-              <Button asChild size="lg">
-                <Link href={live.length ? "#live" : "/schedule"}>
-                  {live.length ? "Watch live scores" : "See what is next"}
-                </Link>
-              </Button>
-            ) : (
-              <Button asChild size="lg">
-                <Link
-                  href={
-                    event.status === "completed" && leaderboard
-                      ? "/leaderboard"
-                      : "/schedule"
-                  }
+    <PageMotion>
+      <Hero
+        title={event.title}
+        below={
+          <ul
+            aria-label="Sports"
+            className="-mx-4 flex snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] gap-3 overflow-x-auto px-4 pt-2 pb-2 md:mx-0 md:grid md:auto-cols-fr md:grid-flow-col md:overflow-visible md:px-0"
+          >
+            {event.sports.map((sport, index) => {
+              const mine = competitions.filter((item) => item.sport === sport);
+              const done = mine.filter((item) => item.status === "completed");
+              return (
+                <li
+                  key={sport}
+                  className="w-[44%] max-w-56 shrink-0 animate-rise snap-start sm:w-[30%] md:w-auto md:max-w-none"
+                  style={{ animationDelay: `${0.25 + index * 0.07}s` }}
                 >
-                  {event.status === "completed" && leaderboard
-                    ? "See the champions"
-                    : "See the schedule"}
-                </Link>
-              </Button>
-            )}
-            {event.status === "live" && (
-              <Button asChild size="lg" variant="secondary">
-                <Link href="/schedule">Full schedule</Link>
-              </Button>
-            )}
-          </div>
+                  <SportTile
+                    sport={sport}
+                    name={sports[sport].name}
+                    live={live.filter((match) => match.sport === sport).length}
+                    note={
+                      mine.length && done.length === mine.length
+                        ? "Champion decided"
+                        : plural(mine.length, "event")
+                    }
+                    className="xl:h-48"
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        }
+      >
+        <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-lg font-medium lg:mt-7">
+          <li className="flex items-center gap-2">
+            <CalendarDays className="size-5 text-primary" aria-hidden />
+            {formatDay(event.date)}
+          </li>
+          {event.venue && (
+            <li className="flex items-center gap-2 text-muted-foreground">
+              <MapPin className="size-5 text-primary" aria-hidden />
+              {event.venue}
+            </li>
+          )}
+        </ul>
+        <div className="mt-7 flex flex-wrap items-center gap-3 lg:mt-9">
+          <Button asChild size="lg" variant="hero">
+            <Link href={main.href}>{main.label}</Link>
+          </Button>
+          {event.status === "live" && (
+            <Button asChild size="lg" variant="ghost">
+              <Link href="/schedule">Full schedule</Link>
+            </Button>
+          )}
         </div>
-        <Kite className="pointer-events-none absolute -top-6 -right-6 h-56 w-48 opacity-30 md:pointer-events-auto md:top-2 md:right-0 md:h-[24rem] md:w-[20rem] md:opacity-100 lg:h-[31rem] lg:w-[26rem] xl:right-4 xl:h-[35rem] xl:w-[30rem]" />
-      </section>
+      </Hero>
 
       {live.length > 0 && (
         <Section
           id="live"
           title="Live now"
-          className="mt-8 scroll-mt-24 lg:mt-4"
+          aside={
+            <LiveBadge className="text-base">{live.length} live</LiveBadge>
+          }
+          className="mt-12 scroll-mt-24 lg:mt-14"
         >
-          <div className="grid gap-3">
+          <div className="grid gap-3 lg:gap-4">
             {star && <Scoreboard match={star} timezone={timezone} linked />}
             <MatchGrid
               matches={live.filter((match) => match !== star)}
@@ -170,9 +197,12 @@ export default async function Home() {
               <li
                 key={item.sport}
                 data-sport={item.sport}
-                className="flex items-center gap-4 bg-card p-5 outline-1 outline-border"
+                className="group striped flex items-center gap-4 bg-card p-5 outline-1 outline-border"
               >
-                <Emblem sport={item.sport} className="size-14" />
+                <Emblem
+                  sport={item.sport}
+                  className="size-14 transition-transform duration-300 group-hover:scale-115 group-hover:-rotate-6"
+                />
                 <span className="min-w-0">
                   <span className="block score text-4xl text-sport">
                     {item.value}
@@ -189,6 +219,70 @@ export default async function Home() {
           </ul>
         </Section>
       )}
-    </>
+    </PageMotion>
+  );
+}
+
+/** Streaks of speed: how high, how long, how fast and how late. */
+const STREAKS = [
+  ["14%", "18rem", 6, 0],
+  ["31%", "9rem", 4.5, -2],
+  ["47%", "24rem", 8, -5],
+  ["66%", "13rem", 5.5, -1],
+  ["82%", "20rem", 7, -3.5],
+] as const;
+
+/** The first thing anyone sees: the event, its kite and what to do. */
+function Hero({
+  title,
+  below,
+  children,
+}: {
+  title: string;
+  below?: ReactNode;
+  children: ReactNode;
+}) {
+  const words = title.split(/\s+/);
+  return (
+    <section className="relative isolate overflow-clip patterned">
+      <div aria-hidden className="absolute inset-0 -z-10 max-md:hidden">
+        {STREAKS.map(([top, width, seconds, delay]) => (
+          <span
+            key={top}
+            className="absolute right-0 h-px animate-rush bg-linear-to-l from-transparent via-primary/45 to-transparent"
+            style={{
+              top,
+              width,
+              animationDuration: `${seconds}s`,
+              animationDelay: `${delay}s`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="relative page pb-8 lg:pb-12">
+        <Kite className="absolute! top-3 right-2 -z-10 h-56 w-44 md:top-0 md:right-0 md:z-0 md:h-[27rem] md:w-[20rem] lg:h-[36rem] lg:w-[31rem] xl:right-2 xl:h-[40rem] xl:w-[36rem]" />
+        <div className="pointer-events-none relative z-10 pt-36 md:pt-16 lg:min-h-[27rem] lg:pt-20 xl:min-h-[30rem] xl:pt-24">
+          <h1 className="max-w-[8.5em] sporty text-display break-words">
+            {words.map((word, index) => (
+              <span
+                key={index}
+                className={cn(
+                  "mr-[0.22em] inline-block animate-rise",
+                  // The year stands out when the title has one.
+                  /^\d{4}$/.test(word) && "text-primary",
+                )}
+                style={{ animationDelay: `${index * 0.08}s` }}
+              >
+                {word}
+              </span>
+            ))}
+          </h1>
+          <div className="pointer-events-auto w-fit max-w-full md:max-w-[60%]">
+            {children}
+          </div>
+        </div>
+        {below && <div className="relative z-10 mt-8 lg:mt-10">{below}</div>}
+      </div>
+    </section>
   );
 }

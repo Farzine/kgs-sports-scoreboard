@@ -4,21 +4,66 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { Sport } from "@/sports";
 import { Emblem } from "./emblem";
-import type { Build } from "./three/stage";
+import type { Order } from "./three/worker";
 
-const SHOWS: Record<Sport | "kite", () => Promise<Build>> = {
-  kite: () => import("./three/kite").then((file) => file.kiteShow),
-  fifa: () => import("./three/football").then((file) => file.footballShow),
-  chess: () => import("./three/knight").then((file) => file.knightShow),
-  nfs: () => import("./three/car").then((file) => file.carShow),
-  darts: () => import("./three/dartboard").then((file) => file.dartsShow),
-  "table-tennis": () =>
-    import("./three/table-tennis").then((file) => file.tableTennisShow),
-};
+/**
+ * Hands a new canvas to a worker that draws `show` on it, and tells the worker
+ * what happens on the page. Returns a function that ends it all.
+ */
+function perform(
+  show: Sport | "kite",
+  holder: HTMLElement,
+  ready: () => void,
+): () => void {
+  const canvas = document.createElement("canvas");
+  canvas.className = "absolute inset-0 size-full";
+  holder.append(canvas);
+  const worker = new Worker(new URL("./three/worker.ts", import.meta.url), {
+    type: "module",
+  });
+  const tell = (order: Order, moved: Transferable[] = []) =>
+    worker.postMessage(order, moved);
+  // Without 3D there never is a "ready", so the picture stays.
+  worker.onmessage = ready;
+  const offscreen = canvas.transferControlToOffscreen();
+  tell({ canvas: offscreen, show }, [offscreen]);
+
+  const resize = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = canvas;
+    if (clientWidth && clientHeight)
+      tell({
+        call: "size",
+        with: [clientWidth, clientHeight, devicePixelRatio],
+      });
+  });
+  resize.observe(canvas);
+  const seen = new IntersectionObserver((entries) =>
+    tell({ call: "play", with: [entries.at(-1)!.isIntersecting] }),
+  );
+  seen.observe(canvas);
+  const follow = (event: PointerEvent) =>
+    tell({
+      call: "aim",
+      with: [
+        event.clientX / innerWidth - 0.5,
+        event.clientY / innerHeight - 0.5,
+      ],
+    });
+  addEventListener("pointermove", follow, { passive: true });
+  canvas.addEventListener("click", () => tell({ call: "poke", with: [] }));
+
+  return () => {
+    removeEventListener("pointermove", follow);
+    seen.disconnect();
+    resize.disconnect();
+    worker.terminate();
+    canvas.remove();
+  };
+}
 
 /**
  * A 3D object that moves. `children` is the still picture: the first paint, and
- * all that small or motion-sensitive devices ever load.
+ * all that small, old or motion-sensitive devices ever load.
  */
 export function LiveObject({
   show,
@@ -29,7 +74,7 @@ export function LiveObject({
   className?: string;
   children: ReactNode;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -37,28 +82,24 @@ export function LiveObject({
       matchMedia(
         "(min-width: 768px) and (prefers-reduced-motion: no-preference)",
       ).matches &&
+      "transferControlToOffscreen" in HTMLCanvasElement.prototype &&
       !(navigator as { connection?: { saveData?: boolean } }).connection
         ?.saveData;
     if (!wanted) return;
     let stop: (() => void) | undefined;
-    let left = false;
-    const timer = setTimeout(async () => {
-      try {
-        const [{ mountStage }, build] = await Promise.all([
-          import("./three/stage"),
-          SHOWS[show](),
-        ]);
-        if (left || !canvas.current) return;
-        stop = mountStage(canvas.current, build);
-        setReady(true);
-      } catch {
-        // No WebGL: the picture stays.
-      }
-    }, 300);
+    const start = () => {
+      stop = perform(show, holder.current!, () => setReady(true));
+    };
+    // Words, scores and buttons come first. Safari has no idle callback.
+    const idle = "requestIdleCallback" in window;
+    const timer = idle
+      ? requestIdleCallback(start, { timeout: 1500 })
+      : setTimeout(start, 300);
     return () => {
-      left = true;
-      clearTimeout(timer);
+      if (idle) cancelIdleCallback(timer as number);
+      else clearTimeout(timer);
       stop?.();
+      setReady(false);
     };
   }, [show]);
 
@@ -72,11 +113,11 @@ export function LiveObject({
       >
         {children}
       </div>
-      <canvas
-        ref={canvas}
+      <div
+        ref={holder}
         className={cn(
           // The picture leaves first, so that the two never mix.
-          "absolute inset-0 size-full transition-opacity delay-200 duration-500",
+          "absolute inset-0 transition-opacity delay-200 duration-500",
           !ready && "opacity-0",
         )}
       />

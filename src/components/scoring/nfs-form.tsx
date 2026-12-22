@@ -61,7 +61,7 @@ export function RunFields({
   onChange: (run: NfsRun) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.1fr_1.4fr_0.9fr_1.1fr_1.5fr]">
+    <div className="grid grid-cols-2 gap-3 @md:grid-cols-3 @2xl:grid-cols-[1.1fr_1.4fr_0.9fr_1.1fr_1.5fr]">
       <TimeInput
         label="Race time"
         value={run.timeMs}
@@ -117,7 +117,7 @@ export function RunFields({
         value={run.bestLapMs}
         onChange={(bestLapMs) => onChange({ ...run, bestLapMs })}
       />
-      <Field label="Car" className="col-span-2 sm:col-span-1">
+      <Field label="Car" className="col-span-2 @2xl:col-span-1">
         {(props) => (
           <Input
             {...props}

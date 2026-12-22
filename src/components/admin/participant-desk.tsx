@@ -62,7 +62,7 @@ export function ParticipantDesk({
   return (
     <>
       {canManage && (
-        <div className="mb-5 flex flex-wrap gap-3">
+        <div className="mb-5 grid grid-cols-2 gap-3 max-sm:*:px-3 sm:flex">
           <Button onClick={() => setOpen({ kind: "person" })}>
             <UserPlus aria-hidden /> Add participant
           </Button>
@@ -96,32 +96,36 @@ export function ParticipantDesk({
           {people.map((row) => (
             <li
               key={row.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 first:border-t-0"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-3 first:border-t-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_6.5rem_auto] md:py-2.5"
             >
-              {row.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element -- any https host, so the optimiser cannot be used
-                <img
-                  src={row.imageUrl}
-                  alt=""
-                  loading="lazy"
-                  className="size-10 rounded-md object-cover"
-                />
-              )}
-              <div className="min-w-0 flex-1 basis-48">
-                <p className="truncate font-semibold">{row.name}</p>
-                <p className="truncate text-sm text-muted-foreground">
-                  {[row.department, row.team, row.email]
-                    .filter(Boolean)
-                    .join(", ") || "No department"}
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                {row.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- any https host, so the optimiser cannot be used
+                  <img
+                    src={row.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="size-10 shrink-0 rounded-md object-cover"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{row.name}</p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    {[row.department, row.team, row.email]
+                      .filter(Boolean)
+                      .join(", ") || "No department"}
+                  </p>
+                </div>
               </div>
-              <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground max-md:order-1">
                 {row.competitions.map((item) => item.name).join(", ") ||
                   "No competitions yet"}
               </p>
-              <Badge tone={TONE[row.status]}>
-                {PARTICIPANT_STATUS_LABELS[row.status]}
-              </Badge>
+              <span className="max-md:order-2 max-md:justify-self-end">
+                <Badge tone={TONE[row.status]}>
+                  {PARTICIPANT_STATUS_LABELS[row.status]}
+                </Badge>
+              </span>
               {canManage && (
                 <Button
                   variant="ghost"

@@ -50,7 +50,7 @@ export function ScheduleRow({
       )}
     >
       <form
-        className="flex flex-wrap items-center gap-x-4 gap-y-3"
+        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_14rem_9rem_auto]"
         onSubmit={(event) => {
           event.preventDefault();
           void run(
@@ -60,24 +60,26 @@ export function ScheduleRow({
           );
         }}
       >
-        <Emblem sport={item.sport} className="size-8" />
-        <Link
-          href={`/admin/matches?m=${item.id}`}
-          className="min-w-0 flex-1 basis-56 hover:underline"
-        >
-          <span className="block truncate font-semibold">{item.title}</span>
-          <span className="block truncate text-sm text-muted-foreground">
-            {item.detail}
-          </span>
-        </Link>
-        {item.status === "live" && <LiveBadge />}
-        {item.status === "completed" && (
-          <Badge tone="good">{STATUS_LABELS.completed}</Badge>
-        )}
+        <div className="col-span-full flex min-w-0 items-center gap-3 lg:col-span-1">
+          <Emblem sport={item.sport} className="size-9" />
+          <Link
+            href={`/admin/matches?m=${item.id}`}
+            className="min-w-0 flex-1 hover:underline"
+          >
+            <span className="block truncate font-semibold">{item.title}</span>
+            <span className="block truncate text-sm text-muted-foreground">
+              {item.detail}
+            </span>
+          </Link>
+          {item.status === "live" && <LiveBadge className="text-xs" />}
+          {item.status === "completed" && (
+            <Badge tone="good">{STATUS_LABELS.completed}</Badge>
+          )}
+        </div>
         <Input
           type="datetime-local"
           aria-label={`Time of ${item.title}`}
-          className="w-56 max-sm:flex-1"
+          className="max-md:col-span-full"
           disabled={!open}
           value={at}
           onChange={(event) => setAt(event.target.value)}
@@ -87,7 +89,7 @@ export function ScheduleRow({
           placeholder="Place"
           list="venues"
           maxLength={60}
-          className="w-40 max-sm:flex-1"
+          className={cn(!canManage && "max-md:col-span-full")}
           disabled={!open}
           value={venue}
           onChange={(event) => setVenue(event.target.value)}
@@ -98,7 +100,6 @@ export function ScheduleRow({
             variant={changed ? "primary" : "ghost"}
             disabled={!changed}
             pending={pending}
-            className="max-sm:w-full"
           >
             Save
           </Button>

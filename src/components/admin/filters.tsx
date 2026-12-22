@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useTransition, type CSSProperties } from "react";
 import { Input, Select } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
@@ -46,10 +46,17 @@ export function Filters({
     <div
       role="search"
       aria-busy={pending}
-      className={cn("mb-5 flex flex-wrap gap-3", className)}
+      style={{ "--filters": selects.length } as CSSProperties}
+      className={cn(
+        "mb-5 grid grid-cols-2 gap-3 md:grid-cols-[repeat(var(--filters),minmax(0,1fr))]",
+        search
+          ? "lg:grid-cols-[minmax(14rem,1fr)_repeat(var(--filters),minmax(0,12rem))]"
+          : "lg:grid-cols-[repeat(var(--filters),minmax(0,14rem))]",
+        className,
+      )}
     >
       {search && (
-        <span className="relative min-w-52 flex-1">
+        <span className="relative col-span-full lg:col-span-1">
           <Search
             aria-hidden
             className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -68,11 +75,16 @@ export function Filters({
           />
         </span>
       )}
-      {selects.map(({ name, label, all, options }) => (
+      {selects.map(({ name, label, all, options }, index) => (
         <Select
           key={name}
           aria-label={label}
-          className="min-w-40 flex-1 sm:flex-none"
+          className={cn(
+            // An odd one out gets the whole row of a phone.
+            index === selects.length - 1 &&
+              selects.length % 2 === 1 &&
+              "max-md:col-span-2",
+          )}
           value={params.get(name) ?? ""}
           onChange={(event) => set(name, event.target.value)}
         >

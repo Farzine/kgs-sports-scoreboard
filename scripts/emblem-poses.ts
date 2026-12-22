@@ -15,7 +15,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { car } from "@/components/brand/three/car";
 import { dart, dartboard } from "@/components/brand/three/dartboard";
 import { football } from "@/components/brand/three/football";
+import { kiteShow } from "@/components/brand/three/kite";
 import { knight } from "@/components/brand/three/knight";
+import { mountStage } from "@/components/brand/three/stage";
 import { ballMesh, paddle } from "@/components/brand/three/table-tennis";
 import type { Sport } from "@/sports";
 
@@ -33,7 +35,12 @@ const POSES: Record<Sport, () => [Object3D, [number, number, number]]> = {
     piece.rotation.y = -0.45;
     return [piece, [0, 0.12, 1]];
   },
-  nfs: () => [car().group, [0.8, 0.38, 1]],
+  nfs() {
+    const { group: model, glow } = car();
+    // The light on the road needs a road.
+    model.remove(glow);
+    return [model, [0.8, 0.38, 1]];
+  },
   darts() {
     const arrow = dart();
     // Bigger than life, or nobody sees it at 24 pixels.
@@ -42,21 +49,25 @@ const POSES: Record<Sport, () => [Object3D, [number, number, number]]> = {
     return [group(dartboard(), arrow), [0.12, 0.08, 1]];
   },
   "table-tennis"() {
-    const bat = paddle();
-    bat.rotation.set(0.05, 0.35, -0.75);
+    // One bat shows its red side, the other its black one.
+    const [red, black] = [paddle(), paddle()];
+    red.rotation.set(0.05, 0.25, 0.62);
+    red.position.set(0.03, 0, 0.02);
+    black.rotation.set(0.05, Math.PI - 0.25, 0.62);
+    black.position.set(-0.03, 0, -0.02);
     const ball = ballMesh();
-    ball.position.set(0.085, 0.085, 0.05);
-    ball.scale.setScalar(1.15);
-    return [group(bat, ball), [0, 0.1, 1]];
+    ball.position.set(0.004, 0.125, 0.05);
+    ball.scale.setScalar(1.25);
+    return [group(red, black, ball), [0, 0.1, 1]];
   },
 };
 
-export function still(sport: Sport, size: number) {
+export function still(sport: Sport, sizes: number[]) {
   const canvas = document.createElement("canvas");
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.setSize(size * 2, size * 2, false);
+  renderer.setSize(1024, 1024, false);
 
   const [object, from] = POSES[sport]();
   const scene = new Scene().add(object);
@@ -136,12 +147,39 @@ export function still(sport: Sport, size: number) {
   light("#ffffff", 1.6, 0.8, 0.3, -0.5);
   renderer.render(scene, camera);
 
-  const small = document.createElement("canvas");
-  small.width = small.height = size;
-  const context = small.getContext("2d")!;
-  context.imageSmoothingQuality = "high";
-  context.drawImage(canvas, 0, 0, size, size);
-  return small.toDataURL("image/webp", 0.9);
+  return sizes.map((size) => {
+    const small = document.createElement("canvas");
+    small.width = small.height = size;
+    const context = small.getContext("2d")!;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(canvas, 0, 0, size, size);
+    return small.toDataURL("image/webp", 0.86);
+  });
 }
 
-Object.assign(window, { still });
+/** The kite as the page shows it until the moving one is ready. */
+export async function kitePoster() {
+  const canvas = document.createElement("canvas");
+  // The shape of its frame in the show, so that both lie exactly on top.
+  const stage = mountStage(canvas, (scene) => ({
+    ...kiteShow(scene),
+    step() {},
+  }));
+  stage.size(650, 900, 1);
+  stage.play(true);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  // Asked for after the stage has asked, so it runs after the stage has drawn
+  // and before the browser clears the canvas.
+  const url = await new Promise<string>((resolve) =>
+    requestAnimationFrame(() => {
+      const small = document.createElement("canvas");
+      [small.width, small.height] = [650, 900];
+      small.getContext("2d")!.drawImage(canvas, 0, 0, 650, 900);
+      resolve(small.toDataURL("image/webp", 0.84));
+    }),
+  );
+  stage.play(false);
+  return url;
+}
+
+Object.assign(window, { still, kitePoster });

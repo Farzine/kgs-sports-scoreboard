@@ -1,6 +1,29 @@
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
+import chess from "@/assets/sports/chess.webp";
+import chessSmall from "@/assets/sports/chess-small.webp";
+import darts from "@/assets/sports/darts.webp";
+import dartsSmall from "@/assets/sports/darts-small.webp";
+import fifa from "@/assets/sports/fifa.webp";
+import fifaSmall from "@/assets/sports/fifa-small.webp";
+import nfs from "@/assets/sports/nfs.webp";
+import nfsSmall from "@/assets/sports/nfs-small.webp";
+import tableTennis from "@/assets/sports/table-tennis.webp";
+import tableTennisSmall from "@/assets/sports/table-tennis-small.webp";
 import { cn } from "@/lib/utils";
 import type { Sport } from "@/sports";
+
+// Imported files get an address that never changes its content, so a browser
+// fetches each one once.
+const PICTURES: Record<
+  Sport,
+  [large: StaticImageData, small: StaticImageData]
+> = {
+  fifa: [fifa, fifaSmall],
+  chess: [chess, chessSmall],
+  nfs: [nfs, nfsSmall],
+  darts: [darts, dartsSmall],
+  "table-tennis": [tableTennis, tableTennisSmall],
+};
 
 /** The sport's object, as a picture of its 3D model. */
 export function Emblem({
@@ -10,16 +33,14 @@ export function Emblem({
 }: {
   sport: Sport;
   className?: string;
-  /** For places wider than 100 pixels. */
+  /** For places wider than 70 pixels. */
   large?: boolean;
 }) {
-  const size = large ? 512 : 96;
   return (
     <Image
-      src={`/brand/sports/${sport}.webp`}
+      src={PICTURES[sport][large ? 0 : 1]}
       alt=""
-      width={size}
-      height={size}
+      unoptimized
       loading={large ? "eager" : "lazy"}
       className={cn("size-12 shrink-0 object-contain", className)}
     />

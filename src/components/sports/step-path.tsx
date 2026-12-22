@@ -24,7 +24,7 @@ export function StepPath({
           <span
             aria-current={state === "now" ? "step" : undefined}
             className={cn(
-              "flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap",
+              "flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm font-semibold whitespace-nowrap lg:h-9 lg:px-3.5",
               state === "now"
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-input text-muted-foreground",
@@ -40,7 +40,7 @@ export function StepPath({
           <span
             aria-hidden
             className={cn(
-              "h-0.5 w-3 sm:w-5",
+              "h-0.5 w-2 lg:w-5",
               state === "done" ? "bg-primary" : "bg-input",
             )}
           />
@@ -48,7 +48,7 @@ export function StepPath({
       ))}
       <li
         className={cn(
-          "relative flex size-9 shrink-0 items-center justify-center rounded-full border",
+          "relative flex size-8 shrink-0 items-center justify-center rounded-full border lg:size-9",
           finished
             ? "border-gold bg-gold text-background"
             : "border-input text-muted-foreground",

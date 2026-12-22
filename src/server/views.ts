@@ -334,16 +334,13 @@ export async function loadCompetitions(
   onlyPublished: boolean,
 ): Promise<CompetitionView[]> {
   const scope = { eventId: toId(eventId) };
-  const docs = await Competitions.find({
-    ...scope,
-    ...(onlyPublished && { published: true }),
-  })
-    .sort({ startsAt: 1, _id: 1 })
-    .lean();
-  const within = { competitionId: { $in: docs.map((doc) => doc._id) } };
-  const [entries, matches, people, teams] = await Promise.all([
-    Entries.find(within).sort({ seed: 1 }).lean(),
-    Matches.find(within).sort({ round: 1, position: 1 }).lean(),
+  // All at once: the time is one round trip to the database, not two.
+  const [docs, entries, matches, people, teams] = await Promise.all([
+    Competitions.find({ ...scope, ...(onlyPublished && { published: true }) })
+      .sort({ startsAt: 1, _id: 1 })
+      .lean(),
+    Entries.find(scope).sort({ seed: 1 }).lean(),
+    Matches.find(scope).sort({ round: 1, position: 1 }).lean(),
     // No email address: this data can reach public pages.
     Participants.find(scope).select("-email").lean(),
     Teams.find(scope).lean(),

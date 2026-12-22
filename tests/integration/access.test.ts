@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as auth from "@/server/auth";
 import { listAudit } from "@/server/audit";
 import {
@@ -14,6 +14,7 @@ import {
   listEvents,
   updateDisplay,
 } from "@/server/events";
+import { subscribe } from "@/server/live";
 import { finalizeMatch, reopenMatch, startMatch } from "@/server/matches";
 import { Attempts, Participants, Sessions, Users } from "@/server/models";
 import {
@@ -320,6 +321,57 @@ describe("Public data", () => {
       status: "live",
       summary: { a: "0", b: "0" },
     });
+  });
+
+  it("tells every open page about a score the moment it is saved", async () => {
+    const eventId = await newEvent();
+    const other = await newEvent();
+    const cup = await newCompetition(eventId, "fifa", "knockout", 4);
+    await setPublished(admin, { competitionId: cup.id, published: true });
+    await featureEvent(admin, { eventId });
+    const shown = await getRevision();
+    const heard: string[][] = [[], []];
+    const leave = heard.map((list) => subscribe((latest) => list.push(latest)));
+    // The watch is open once it has reported a change.
+    await vi.waitFor(async () => {
+      await updateDisplay(admin, {
+        eventId,
+        sections: ["live"],
+        seconds: 12,
+        message: "",
+      });
+      expect(heard[0]).not.toEqual([]);
+    });
+    const match = await cup.match("KO-R1-M1");
+    await startMatch(admin, {
+      matchId: match.id,
+      version: match.version,
+      confirmed: false,
+    });
+    const latest = await getRevision();
+    expect(latest).not.toBe(shown);
+    await vi.waitFor(() => {
+      expect(heard.map((list) => list.at(-1))).toEqual([latest, latest]);
+    });
+
+    // An event that is not on the public site is nobody's business.
+    const before = heard[0]!.length;
+    await updateDisplay(admin, {
+      eventId: other,
+      sections: ["live"],
+      seconds: 12,
+      message: "",
+    });
+    leave[0]!();
+    await startMatch(admin, {
+      matchId: (await cup.match("KO-R1-M2")).id,
+      version: 0,
+      confirmed: false,
+    });
+    const end = await getRevision();
+    await vi.waitFor(() => expect(heard[1]!.at(-1)).toBe(end));
+    expect(heard[0]).toHaveLength(before);
+    leave[1]!();
   });
 
   it("awards championship points only after results are confirmed", async () => {

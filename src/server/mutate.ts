@@ -16,6 +16,9 @@ import {
   Teams,
   type CompetitionDoc,
   type EntryDoc,
+  type MatchDoc,
+  type ParticipantDoc,
+  type TeamDoc,
 } from "./models";
 import { authorize, type Permission } from "./permissions";
 import {
@@ -51,6 +54,59 @@ export interface MutateOptions {
   confirmed?: boolean;
 }
 
+/** Everything a change works on, read in one round trip to the database. */
+async function loadRows(
+  _id: CompetitionDoc["_id"],
+  session: ClientSession | undefined,
+) {
+  const [rows] = await Competitions.aggregate<{
+    entries: EntryDoc[];
+    matches: MatchDoc[];
+    people: Pick<ParticipantDoc, "_id" | "name">[];
+    teams: Pick<TeamDoc, "_id" | "name">[];
+  }>([
+    { $match: { _id } },
+    { $project: { eventId: 1 } },
+    {
+      $lookup: {
+        from: Entries.collection.name,
+        localField: "_id",
+        foreignField: "competitionId",
+        pipeline: [{ $sort: { seed: 1 } }],
+        as: "entries",
+      },
+    },
+    {
+      $lookup: {
+        from: Matches.collection.name,
+        localField: "_id",
+        foreignField: "competitionId",
+        pipeline: [{ $sort: { round: 1, position: 1 } }],
+        as: "matches",
+      },
+    },
+    {
+      $lookup: {
+        from: Participants.collection.name,
+        localField: "entries.participantIds",
+        foreignField: "_id",
+        pipeline: [{ $project: { name: 1 } }],
+        as: "people",
+      },
+    },
+    {
+      $lookup: {
+        from: Teams.collection.name,
+        localField: "eventId",
+        foreignField: "eventId",
+        pipeline: [{ $project: { name: 1 } }],
+        as: "teams",
+      },
+    },
+  ]).session(session ?? null);
+  return rows!;
+}
+
 /**
  * The only way to change a competition, its entries or its matches.
  *
@@ -62,18 +118,18 @@ export interface MutateOptions {
  */
 export async function mutateCompetition<T>(
   user: CurrentUser,
-  competitionId: string,
+  /** Its id, or a stored match of it, which also says which event it is in. */
+  target: string | { competitionId: string; eventId: string },
   permission: Permission,
   work: (context: Work) => Promise<T> | T,
   { confirmed = false }: MutateOptions = {},
 ): Promise<T & { ties: Tie[] }> {
   const { transactions } = await connect();
-  const _id = toId(competitionId);
 
-  // Scope comes from the stored competition, never from the request.
-  const scope = await Competitions.findById(_id).select("eventId").lean();
-  if (!scope) throw new AppError("missing", "This competition was deleted.");
-  const eventId = String(scope.eventId);
+  // Scope comes from what is stored, never from the request.
+  const { competitionId, eventId } =
+    typeof target === "string" ? await scopeOf(target) : target;
+  const _id = toId(competitionId);
   authorize(user, permission, { eventId, competitionId });
 
   const run = () =>
@@ -86,28 +142,10 @@ export async function mutateCompetition<T>(
       if (!competition)
         throw new AppError("missing", "This competition was deleted.");
 
-      const [entries, matchDocs] = [
-        await Entries.find({ competitionId: _id }, null, { session })
-          .sort({ seed: 1 })
-          .lean(),
-        await Matches.find({ competitionId: _id }, null, { session })
-          .sort({ round: 1, position: 1 })
-          .lean(),
-      ];
-      const people = byId(
-        await Participants.find(
-          { _id: { $in: entries.flatMap((entry) => entry.participantIds) } },
-          { name: 1 },
-          { session },
-        ).lean(),
-      );
-      const teams = byId(
-        await Teams.find(
-          { eventId: competition.eventId },
-          { name: 1 },
-          { session },
-        ).lean(),
-      );
+      const rows = await loadRows(_id, session);
+      const { entries, matches: matchDocs } = rows;
+      const people = byId(rows.people);
+      const teams = byId(rows.teams);
       const names = new Map(
         entries.map((entry) => [
           String(entry._id),
@@ -149,8 +187,12 @@ export async function mutateCompetition<T>(
       const ties = settle(context, original, confirmed);
       await save(context, original);
 
-      for (const input of audits)
-        await recordAudit(user, { ...input, eventId, competitionId }, session);
+      if (audits.length)
+        await recordAudit(
+          user,
+          audits.map((input) => ({ ...input, eventId, competitionId })),
+          session,
+        );
       // Last, so that other competitions wait as briefly as possible.
       await Events.updateOne(
         { _id: competition.eventId },
@@ -161,6 +203,14 @@ export async function mutateCompetition<T>(
     });
 
   return transactions ? run() : withLease(competitionId, run);
+}
+
+async function scopeOf(competitionId: string) {
+  const stored = await Competitions.findById(toId(competitionId))
+    .select("eventId")
+    .lean();
+  if (!stored) throw new AppError("missing", "This competition was deleted.");
+  return { competitionId, eventId: String(stored.eventId) };
 }
 
 /** Moves qualifiers and keeps the competition's status in step. */
@@ -263,9 +313,9 @@ async function save(context: Work, original: Map<string, MatchRow>) {
   if (removed.length)
     await Matches.deleteMany({ _id: { $in: removed.map(toId) } }, { session });
 
-  for (const row of context.matches) {
+  const updates = context.matches.flatMap((row) => {
     const old = original.get(row.id);
-    if (!old) continue;
+    if (!old) return [];
     const data = matchData(row);
     const resultChanged =
       JSON.stringify(data) !== JSON.stringify(matchData(old));
@@ -273,16 +323,22 @@ async function save(context: Work, original: Map<string, MatchRow>) {
       !resultChanged &&
       JSON.stringify(details(row)) === JSON.stringify(details(old))
     )
-      continue;
-    const { matchedCount } = await Matches.updateOne(
-      { _id: toId(row.id), version: old.version },
+      return [];
+    return [
       {
-        $set: { ...data, ...details(row) },
-        ...(resultChanged && { $inc: { version: 1 } }),
+        updateOne: {
+          filter: { _id: toId(row.id), version: old.version },
+          update: {
+            $set: { ...data, ...details(row) },
+            ...(resultChanged && { $inc: { version: 1 } }),
+          },
+        },
       },
-      { session },
-    );
-    if (!matchedCount) throw staleError();
+    ];
+  });
+  if (updates.length) {
+    const { matchedCount } = await Matches.bulkWrite(updates, { session });
+    if (matchedCount !== updates.length) throw staleError();
   }
 
   const added = context.matches.filter((row) => !row.id);

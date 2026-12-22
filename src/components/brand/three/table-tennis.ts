@@ -45,8 +45,8 @@ export function paddle() {
   // Five plies between two sheets of rubber.
   group.add(
     sheet(0.006, -0.003, "#d9b27c", 0.6),
-    sheet(0.0034, 0.0034, "#1787d6", 0.5),
-    sheet(0.0034, -0.0068, "#101317", 0.5),
+    sheet(0.0034, 0.0034, "#d3151f", 0.42),
+    sheet(0.0034, -0.0068, "#222327", 0.42),
   );
   const handle = solid(
     loft(
@@ -73,7 +73,7 @@ function table() {
   const group = new Group();
   const { long, wide, high, net } = TABLE;
   const top = picture(1024, (c) => {
-    c.fillStyle = "#0d4f8f";
+    c.fillStyle = "#24262b";
     c.fillRect(0, 0, 1024, 1024);
     c.fillStyle = "#f4f9ff";
     // 2 cm at the edges and 3 mm down the middle.
@@ -84,7 +84,7 @@ function table() {
     c.fillRect(0, 1024 - y, 1024, y);
     c.fillRect(0, 511, 1024, 2.5);
   });
-  const dark = paint("#0a1a2b", 0.5);
+  const dark = paint("#c0141d", 0.45);
   const board = solid(new BoxGeometry(long, 0.025, wide), [
     dark,
     dark,
@@ -115,7 +115,16 @@ function table() {
   );
   cloth.position.y = high + net / 2;
   group.add(board, cloth);
-  const metal = paint("#29323d", 0.35, { metalness: 0.7 });
+  const metal = paint("#3a3d43", 0.35, { metalness: 0.7 });
+  // The red floor of a tournament hall.
+  const floor = solid(
+    new CylinderGeometry(1.8, 1.8, 0.03, 96),
+    paint("#7d1216", 0.85),
+  );
+  floor.scale.z = 0.7;
+  floor.position.y = -0.016;
+  floor.castShadow = false;
+  group.add(floor);
   for (const side of [-1, 1]) {
     const post = solid(
       new CylinderGeometry(0.007, 0.007, net + 0.03, 16),
@@ -177,7 +186,8 @@ export const tableTennisShow: Build = (scene) => {
     const mesh = paddle();
     const holder = new Group();
     // The blade faces the net, the handle points down to the player.
-    mesh.rotation.set(0, (side * -Math.PI) / 2, 0);
+    // One plays with the red side, the other with the black one.
+    mesh.rotation.set(0, Math.PI / 2, 0);
     holder.add(mesh);
     scene.add(holder);
     return {
@@ -198,11 +208,11 @@ export const tableTennisShow: Build = (scene) => {
   return {
     camera: {
       from: [1.5, 2.5, 4.4],
-      at: [0, 0.68, 0],
-      width: 3.7,
-      height: 2.05,
+      at: [0, 0.55, 0],
+      width: 3.9,
+      height: 2.35,
     },
-    rim: "#4cc4ff",
+    rim: "#ffd9d2",
     step(dt) {
       time += dt;
       if (time >= now[part].time) {

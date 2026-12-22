@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  cloth,
   flight,
   moveBall,
+  moveCloth,
   moveRope,
   rope,
   spring,
@@ -99,5 +101,55 @@ describe("moveRope", () => {
       const [a, b] = [points[i - 1]!, points[i]!];
       expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeCloseTo(0.1, 1);
     }
+  });
+});
+
+describe("moveCloth", () => {
+  /** A square of 5 by 5 points, 1 m wide, sewn to a frame along its edge. */
+  const sail = (slack: number) => {
+    const points: number[] = [];
+    const faces: number[] = [];
+    const edge: number[] = [];
+    for (let row = 0; row < 5; row++)
+      for (let column = 0; column < 5; column++) {
+        const point = row * 5 + column;
+        points.push(column / 4, row / 4, 0);
+        if (row % 4 === 0 || column % 4 === 0) edge.push(point);
+        if (row < 4 && column < 4)
+          faces.push(point, point + 1, point + 6, point, point + 6, point + 5);
+      }
+    return { cloth: cloth(points, faces, edge, slack), edge };
+  };
+  const blow = (slack: number, wind: number) => {
+    const { cloth: sheet, edge } = sail(slack);
+    const start = sheet.at.slice();
+    for (let i = 0; i < 240 * 4; i++) moveCloth(sheet, () => wind, DT);
+    return { sheet, edge, start, depth: sheet.at[12 * 3 + 2]! };
+  };
+
+  it("fills on the side the wind blows to", () => {
+    expect(blow(0.03, 60).depth).toBeGreaterThan(0.05);
+    expect(blow(0.03, -60).depth).toBeLessThan(-0.05);
+  });
+
+  it("is deeper with more slack, and almost flat when it is tight", () => {
+    expect(blow(0.06, 60).depth).toBeGreaterThan(blow(0.02, 60).depth);
+    expect(Math.abs(blow(0, 60).depth)).toBeLessThan(0.05);
+  });
+
+  it("keeps what is sewn to the frame in place and does not tear", () => {
+    const { sheet, edge, start } = blow(0.03, 60);
+    for (const point of edge)
+      for (let axis = 0; axis < 3; axis++)
+        expect(sheet.at[point * 3 + axis]).toBe(start[point * 3 + axis]);
+    sheet.lengths.forEach((most, i) => {
+      const [a, b] = [sheet.threads[i * 2]! * 3, sheet.threads[i * 2 + 1]! * 3];
+      const length = Math.hypot(
+        sheet.at[b]! - sheet.at[a]!,
+        sheet.at[b + 1]! - sheet.at[a + 1]!,
+        sheet.at[b + 2]! - sheet.at[a + 2]!,
+      );
+      expect(length).toBeLessThan(most * 1.03);
+    });
   });
 });

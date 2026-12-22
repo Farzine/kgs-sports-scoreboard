@@ -32,10 +32,9 @@ export function solid(
 /** A picture drawn with the 2D canvas, `size` pixels wide and high. */
 export function picture(
   size: number,
-  draw: (context: CanvasRenderingContext2D) => void,
+  draw: (context: OffscreenCanvasRenderingContext2D) => void,
 ) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+  const canvas = new OffscreenCanvas(size, size);
   draw(canvas.getContext("2d")!);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

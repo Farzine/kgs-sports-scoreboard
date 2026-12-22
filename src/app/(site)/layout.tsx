@@ -16,6 +16,7 @@ export default async function SiteLayout({
   children: ReactNode;
 }) {
   const snapshot = await getSnapshot();
+  const live = liveMatches(allMatches(snapshot?.competitions ?? []));
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -28,16 +29,16 @@ export default async function SiteLayout({
         sports={(snapshot?.event.sports ?? []).map((sport) => ({
           sport,
           name: sports[sport].name,
+          live: live.filter((match) => match.sport === sport).length,
         }))}
-        live={
-          snapshot ? liveMatches(allMatches(snapshot.competitions)).length : 0
-        }
+        live={live.length}
         leaderboard={snapshot?.leaderboard != null}
       />
       <main id="content" className="flex-1 pb-20">
         {children}
       </main>
-      <footer className="border-t border-border">
+      {/* Room for the tabs at the bottom of a phone. */}
+      <footer className="border-t border-border max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
         <div className="page flex flex-wrap items-center justify-between gap-x-10 gap-y-5 py-8 text-sm text-muted-foreground">
           <Image
             src="/brand/kite-games-studio.svg"

@@ -143,3 +143,133 @@ export function moveRope(
     }
   }
 }
+
+/** Cloth: points held together by threads, some of them sewn to a frame. */
+export interface Cloth {
+  /** x, y and z of every point, one after the other. */
+  at: Float64Array;
+  /** Where they were one step ago. */
+  before: Float64Array;
+  /** 1 for a point that is sewn to the frame. */
+  sewn: Uint8Array;
+  /** Three points of every little triangle. */
+  faces: number[];
+  /** Two points of every thread. */
+  threads: number[];
+  /** How long each thread can get. */
+  lengths: Float64Array;
+}
+
+/** `slack` 0.02 means that the cloth is 2% larger than the frame. */
+export function cloth(
+  points: number[],
+  faces: number[],
+  sewn: Iterable<number>,
+  slack: number,
+): Cloth {
+  const at = Float64Array.from(points);
+  const held = new Uint8Array(at.length / 3);
+  for (const point of sewn) held[point] = 1;
+  const pairs = new Map<string, [number, number]>();
+  for (let i = 0; i < faces.length; i += 3)
+    for (const [from, to] of [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+    ] as const) {
+      const [a, b] = [faces[i + from]!, faces[i + to]!];
+      pairs.set(`${Math.min(a, b)} ${Math.max(a, b)}`, [a, b]);
+    }
+  const threads = [...pairs.values()].flat();
+  const lengths = Float64Array.from({ length: threads.length / 2 }, (_, i) => {
+    const [a, b] = [threads[i * 2]! * 3, threads[i * 2 + 1]! * 3];
+    return (
+      Math.hypot(
+        at[a]! - at[b]!,
+        at[a + 1]! - at[b + 1]!,
+        at[a + 2]! - at[b + 2]!,
+      ) *
+      (1 + slack)
+    );
+  });
+  return { at, before: at.slice(), sewn: held, faces, threads, lengths };
+}
+
+/**
+ * One step of cloth in the wind. `push` is how hard the air presses on a spot,
+ * as an acceleration straight into the cloth. Threads pull and never push.
+ */
+export function moveCloth(
+  { at, before, sewn, faces, threads, lengths }: Cloth,
+  push: (x: number, y: number) => number,
+  dt: number,
+) {
+  const force = new Float64Array(at.length);
+  const area = new Float64Array(sewn.length);
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = [faces[i]! * 3, faces[i + 1]! * 3, faces[i + 2]! * 3];
+    const [ux, uy, uz] = [
+      at[b]! - at[a]!,
+      at[b + 1]! - at[a + 1]!,
+      at[b + 2]! - at[a + 2]!,
+    ];
+    const [vx, vy, vz] = [
+      at[c]! - at[a]!,
+      at[c + 1]! - at[a + 1]!,
+      at[c + 2]! - at[a + 2]!,
+    ];
+    // Twice the area long, straight up from the triangle.
+    const [nx, ny, nz] = [
+      uy * vz - uz * vy,
+      uz * vx - ux * vz,
+      ux * vy - uy * vx,
+    ];
+    const hard = push(at[a]!, at[a + 1]!);
+    const size = Math.hypot(nx, ny, nz);
+    for (const point of [a, b, c]) {
+      force[point]! += nx * hard;
+      force[point + 1]! += ny * hard;
+      force[point + 2]! += nz * hard;
+      area[point / 3]! += size;
+    }
+  }
+  // The air also slows the cloth down.
+  const kept = Math.max(0, 1 - 2.5 * dt);
+  for (let i = 0; i < sewn.length; i++) {
+    if (sewn[i]) continue;
+    for (let axis = i * 3; axis < i * 3 + 3; axis++) {
+      const now = at[axis]!;
+      at[axis] =
+        now +
+        (now - before[axis]!) * kept +
+        (force[axis]! / area[i]!) * dt * dt -
+        (axis % 3 === 1 ? GRAVITY * dt * dt : 0);
+      before[axis] = now;
+    }
+  }
+  for (let round = 0; round < 6; round++)
+    for (let i = 0; i < lengths.length; i++) {
+      const [p, q] = [threads[i * 2]!, threads[i * 2 + 1]!];
+      const [a, b] = [p * 3, q * 3];
+      const [dx, dy, dz] = [
+        at[b]! - at[a]!,
+        at[b + 1]! - at[a + 1]!,
+        at[b + 2]! - at[a + 2]!,
+      ];
+      const length = Math.hypot(dx, dy, dz);
+      if (length <= lengths[i]!) continue;
+      const free = 2 - sewn[p]! - sewn[q]!;
+      if (!free) continue;
+      const off = (length - lengths[i]!) / length / free;
+      if (!sewn[p]) {
+        at[a]! += dx * off;
+        at[a + 1]! += dy * off;
+        at[a + 2]! += dz * off;
+      }
+      if (!sewn[q]) {
+        at[b]! -= dx * off;
+        at[b + 1]! -= dy * off;
+        at[b + 2]! -= dz * off;
+      }
+    }
+}

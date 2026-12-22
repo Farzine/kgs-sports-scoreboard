@@ -241,6 +241,7 @@ const entrySchema = new Schema<EntryDoc>(
 );
 entrySchema.index({ competitionId: 1, seed: 1 });
 entrySchema.index({ participantIds: 1 });
+entrySchema.index({ eventId: 1 });
 // One person can be in one entry per competition, alone or in a pair.
 entrySchema.index(
   { competitionId: 1, participantIds: 1 },

@@ -7,7 +7,7 @@ flowchart TB
     desk[Admin area and score desk]
   end
   subgraph server[Next.js server]
-    live["/api/live, cached for one second"]
+    live["/api/live/stream, and /api/live as a safety net"]
     pages[Server Components]
     actions["Server Actions, action()"]
     services[Services, authorize]
@@ -15,13 +15,13 @@ flowchart TB
     engines["Pure logic: src/sports, src/tournament"]
   end
   db[(MongoDB)]
-  public -->|every 2 s| live
+  live -->|a change, at once| public
   public --> pages
   desk --> actions --> services --> mutate --> db
   mutate --> engines
   pages --> engines
   pages --> db
-  live --> db
+  db -->|change stream| live
 ```
 
 ## Folders
@@ -77,7 +77,9 @@ Pages read `CompetitionView` objects, built in `src/server/views.ts`. Public pag
 
 ## Live updates
 
-Pages ask `/api/live` for the revision every two seconds, or every fifteen when they are in the background. If it changed, the page renders again on the server and React updates what is different. This works on Vercel without a second service, survives a lost connection, and costs the database about one read per second. WebSockets or Server-Sent Events would hold a function open for every viewer.
+An open page holds one connection to `/api/live/stream` (Server-Sent Events). Each server watches the events in MongoDB with a single change stream (`src/server/live.ts`), however many people are connected, and passes on the new revision the moment a score is saved. The page then renders again on the server and React updates what is different. The refreshes are spread over 150 ms, so that a full room does not arrive at once.
+
+Polling `/api/live` is the safety net: every 15 seconds while the stream is open, every 2 seconds without one. That covers a proxy that blocks streams, a full server (it accepts 1,500 connections, then answers 503) and a lost connection. A page in the background closes its stream. The server ends each stream after 285 seconds, before the time limit of the function, and the browser connects again by itself.
 
 ## Score desk
 
@@ -93,15 +95,29 @@ Pages ask `/api/live` for the revision every two seconds, or every fifteen when 
 
 ## Interface
 
-Colours, sizes and spacing are tokens in `src/app/globals.css`. Red means live and gold means champion, nothing else. Scores use Saira with figures of equal width, text uses Urbanist.
+Colours, sizes and spacing are tokens in `src/app/globals.css`. The live sign is a filled, leaning plate and nothing else looks like it. Gold means champion. Scores, titles and navigation use Saira Semi Condensed, text uses Urbanist.
 
-Every sport has a colour. `data-sport` on an element colours everything inside it. `data-page-sport` colours the whole page, header and footer included. Components use `primary`, `card` and `border` as usual and need to know nothing about it.
+Every sport wears the colours of the real thing:
+
+| Sport          | Colours                                                                     |
+| -------------- | --------------------------------------------------------------------------- |
+| FIFA           | Blue, green and red of the three World Cup hosts of 2026                    |
+| Chess          | The light and dark squares of a wooden board                                |
+| Need for Speed | Hot pink, violet and cyan neon, after Need for Speed Heat                   |
+| Darts          | Black and cream beds, red and green rings                                   |
+| Table tennis   | The red and the black side of a bat, the white ball. Its live sign is white |
+
+Four tokens describe a sport: `--sport` for text and buttons, `--tone` for surfaces, `--stripe` for the band on top of cards, `--pattern` for large areas. `data-sport` on an element colours everything inside it. `data-page-sport` colours the whole page, header and footer included. Components use `primary`, `card` and `border` as usual and need to know nothing about it.
+
+Phones and tablets have the main links in a bar at the bottom of the screen. The admin area has a bar on phones, a rail from 768 px and a full menu from 1280 px.
+
+Pages come in with a React `<ViewTransition>` (`page-motion.tsx`). A new score draws the same page again and moves only the score. All motion is CSS and stops when the visitor asks for less.
 
 A sport page opens at the stage that is being played: tables for groups, a bracket for the knockout. The TV display at `/display` never mixes two sports on one screen, and `/display?sport=chess` stays on one sport.
 
-The 3D objects are drawn with Three.js on one shared stage (`src/components/brand/three/stage.ts`). Their physics is plain code in `src/lib/physics.ts`, runs in fixed steps and has unit tests. The objects have real measures. They load after the page, only on screens of 768 px and wider, and not when the visitor asks for less motion or less data. Everyone else sees a picture of the same model.
+The 3D objects are drawn with Three.js on one shared stage (`src/components/brand/three/stage.ts`). Their physics is plain code in `src/lib/physics.ts`, runs in fixed steps and has unit tests. The objects have real measures. Each one runs in a worker (`worker.ts`), because a browser can need seconds to prepare a model it has never seen, and the page must not wait for that. A slow computer gets fewer pixels, not fewer frames. They load after the page, only on screens of 768 px and wider, and not when the visitor asks for less motion or less data. Everyone else sees a picture of the same model.
 
-The pictures in `public/brand/sports` are made from the models. After changing a model, run `npx tsx scripts/render-emblems.ts chrome`.
+The pictures in `src/assets/sports` are made from the models. After changing a model, run `npx tsx scripts/render-emblems.ts chrome`.
 
 ## Adding a sport
 

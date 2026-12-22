@@ -35,29 +35,29 @@ export default async function CompetitionsPage() {
       {!competitions.length && (
         <Empty>There are no competitions in this event yet.</Empty>
       )}
-      <ul className="grid gap-3 lg:grid-cols-2">
+      <ul className="grid gap-3 md:grid-cols-2">
         {competitions.map((item) => {
           const matches = item.matches.filter((match) => !isBye(match));
           const done = matches.filter((match) => match.status === "completed");
           return (
-            <li key={item.id}>
+            <li key={item.id} className="grid min-w-0" data-sport={item.sport}>
               <Link
                 href={`/admin/competitions/${item.id}`}
-                className="flex h-full items-center gap-4 rounded-lg border border-border bg-card p-4 hover:border-input"
+                className="striped grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 overflow-hidden rounded-lg border border-border bg-card p-4 pt-5 transition-colors hover:border-sport sm:grid-cols-[auto_minmax(0,1fr)_auto]"
               >
-                <Emblem sport={item.sport} className="size-14" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-lg font-bold">
+                <Emblem sport={item.sport} className="size-12 sm:size-14" />
+                <span className="min-w-0">
+                  <span className="block text-lg leading-tight font-bold">
                     {item.name}
                   </span>
-                  <span className="block text-sm text-muted-foreground">
+                  <span className="mt-0.5 block text-sm text-muted-foreground">
                     {FORMAT_LABELS[item.format]},{" "}
                     {plural(item.entries.length, "entry", "entries")}
                     {matches.length > 0 &&
                       `, ${done.length} of ${matches.length} played`}
                   </span>
                 </span>
-                <span className="flex flex-col items-end gap-1.5">
+                <span className="flex gap-1.5 max-sm:col-start-2 sm:flex-col sm:items-end">
                   <Badge
                     tone={item.status === "completed" ? "good" : "neutral"}
                   >

@@ -34,7 +34,7 @@ const FOOT = [
 
 /** A Staunton knight, 7 cm high, looking along +x. */
 export function knight() {
-  const wood = paint("#ead3a2", 0.38, {
+  const wood = paint("#f4e4c4", 0.36, {
     clearcoat: 0.7,
     clearcoatRoughness: 0.25,
   });
@@ -162,17 +162,17 @@ function board() {
     for (let x = 0; x < SIZE; x++)
       for (let y = 0; y < SIZE; y++) {
         const light = (x + y) % 2 === 0;
-        c.fillStyle = light ? "#c9ad7c" : "#4a3220";
+        c.fillStyle = light ? "#f0d9b5" : "#b07d52";
         c.fillRect(x * cell, y * cell, cell, cell);
         // Wood grain.
         for (let i = 0; i < 26; i++) {
-          c.fillStyle = light ? "#7a5a3014" : "#00000024";
+          c.fillStyle = light ? "#8a643016" : "#3a1f0a26";
           c.fillRect(x * cell, (y + Math.random()) * cell, cell, 1.5);
         }
       }
   });
   const wide = SIZE * SQUARE;
-  const edge = paint("#2c1c10", 0.5, { clearcoat: 0.5 });
+  const edge = paint("#3a2212", 0.5, { clearcoat: 0.6 });
   const group = new Group();
   const frame = solid(new BoxGeometry(wide + 0.02, 0.014, wide + 0.02), edge);
   frame.position.y = -0.0075;

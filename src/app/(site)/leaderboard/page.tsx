@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageMotion } from "@/components/site/page-motion";
 import { Empty } from "@/components/site/section";
 import { ChampionBanner } from "@/components/sports/champion-banner";
 import { EventBoard } from "@/components/sports/event-board";
@@ -16,32 +17,34 @@ export default async function LeaderboardPage() {
     (item) => item.status === "completed",
   ).length;
   return (
-    <div className="page space-y-14 pt-8 lg:pt-12">
-      <div>
-        <h1 className="mb-6 text-title">Champions</h1>
-        <ChampionBanner
-          rows={leaderboard}
-          finished={finished}
-          total={competitions.length}
-        />
-      </div>
-      {competitions.length > 0 && (
-        <section>
-          <h2 className="mb-5 text-heading">Champion of each event</h2>
-          <EventBoard competitions={competitions} timezone={event.timezone} />
-        </section>
-      )}
-      <section>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-heading">Overall ranking</h2>
-          <PointsKey points={points} />
+    <PageMotion>
+      <div className="page space-y-14 pt-8 lg:pt-12">
+        <div>
+          <h1 className="mb-6 sporty text-title">Champions</h1>
+          <ChampionBanner
+            rows={leaderboard}
+            finished={finished}
+            total={competitions.length}
+          />
         </div>
-        {leaderboard.length ? (
-          <Leaderboard rows={leaderboard} />
-        ) : (
-          <Empty>The first points come with the first champion.</Empty>
+        {competitions.length > 0 && (
+          <section>
+            <h2 className="mb-5 sporty text-heading">Champion of each event</h2>
+            <EventBoard competitions={competitions} timezone={event.timezone} />
+          </section>
         )}
-      </section>
-    </div>
+        <section>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <h2 className="sporty text-heading">Overall ranking</h2>
+            <PointsKey points={points} />
+          </div>
+          {leaderboard.length ? (
+            <Leaderboard rows={leaderboard} />
+          ) : (
+            <Empty>The first points come with the first champion.</Empty>
+          )}
+        </section>
+      </div>
+    </PageMotion>
   );
 }

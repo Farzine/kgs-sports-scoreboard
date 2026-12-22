@@ -35,7 +35,7 @@ function Breakdown({
 }) {
   return (
     <section>
-      <h2 className="mb-4 text-heading">{title}</h2>
+      <h2 className="mb-4 sporty text-heading">{title}</h2>
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full">
           <thead>
@@ -196,7 +196,7 @@ export function MatchDetails({
       if (!pgn && !link) return null;
       return (
         <section>
-          <h2 className="mb-4 text-heading">The game</h2>
+          <h2 className="mb-4 sporty text-heading">The game</h2>
           {pgn && (
             <p className="max-w-prose rounded-lg border border-border bg-card p-5 whitespace-pre-wrap">
               {pgn}
@@ -225,7 +225,7 @@ export function RunDetails({ match }: { match: MatchView }) {
   if (!runs.length) return null;
   return (
     <section>
-      <h2 className="mb-4 text-heading">Every run</h2>
+      <h2 className="mb-4 sporty text-heading">Every run</h2>
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full whitespace-nowrap">
           <thead>

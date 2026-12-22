@@ -22,6 +22,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["mongoose"],
+  experimental: { optimizePackageImports: ["radix-ui"] },
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 

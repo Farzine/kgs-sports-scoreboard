@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Saira, Urbanist } from "next/font/google";
+import { Saira_Semi_Condensed, Urbanist } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
 const urbanist = Urbanist({
-  subsets: ["latin", "latin-ext"],
+  // Loads first. Other letters come when a name needs them.
+  subsets: ["latin"],
   variable: "--font-urbanist",
 });
-const saira = Saira({
+const saira = Saira_Semi_Condensed({
   subsets: ["latin"],
-  axes: ["wdth"],
+  weight: ["600", "800"],
   variable: "--font-saira",
 });
 
@@ -23,6 +24,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#050d04",
   colorScheme: "dark",
+  // Colours reach under the bars of a phone.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

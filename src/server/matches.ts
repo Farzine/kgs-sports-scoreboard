@@ -15,24 +15,26 @@ import { Audits, Events, Matches } from "./models";
 import { mutateCompetition, newRow, staleError, type Work } from "./mutate";
 import { idSchema, matchData, toId, type MatchRow } from "./records";
 
-const target = z.object({
+const matchTarget = z.object({
   matchId: idSchema,
   version: z.number().int().min(0),
   confirmed: z.boolean().default(false),
 });
 const sideSchema = z.enum(["a", "b"]);
 
-export const saveScoreSchema = target.extend({ score: z.unknown() });
+export const saveScoreSchema = matchTarget.extend({ score: z.unknown() });
 export const saveEntrySchema = z.object({
   matchId: idSchema,
   entryId: idSchema,
   version: z.number().int().min(0),
   data: z.unknown(),
 });
-export const matchTargetSchema = target;
-export const finalizeSchema = target.extend({ score: z.unknown().optional() });
-export const walkoverSchema = target.extend({ winner: sideSchema });
-export const correctSchema = target.extend({
+export const matchTargetSchema = matchTarget;
+export const finalizeSchema = matchTarget.extend({
+  score: z.unknown().optional(),
+});
+export const walkoverSchema = matchTarget.extend({ winner: sideSchema });
+export const correctSchema = matchTarget.extend({
   score: z.unknown().optional(),
   field: z
     .array(z.object({ entryId: idSchema, data: z.unknown() }))
@@ -45,7 +47,7 @@ export const scheduleSchema = z.object({
   scheduledAt: z.string().max(16),
   venue: z.string().trim().max(60),
 });
-export const swapSchema = target.extend({
+export const swapSchema = matchTarget.extend({
   side: sideSchema,
   entryId: idSchema,
 });
@@ -63,10 +65,13 @@ export const restoreSchema = z.object({
 async function competitionOf(matchId: string) {
   await connect();
   const match = await Matches.findById(toId(matchId))
-    .select("competitionId")
+    .select("competitionId eventId")
     .lean();
   if (!match) throw new AppError("missing", "This match was removed.");
-  return String(match.competitionId);
+  return {
+    competitionId: String(match.competitionId),
+    eventId: String(match.eventId),
+  };
 }
 
 function load(work: Work, input: { matchId: string; version: number }) {
@@ -185,8 +190,8 @@ export async function saveScore(
   user: CurrentUser,
   input: z.infer<typeof saveScoreSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
-  return mutateCompetition(user, competitionId, "score", (work) => {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(user, target, "score", (work) => {
     const match = load(work, input);
     requireOpen(match);
     const before = match.score;
@@ -212,8 +217,8 @@ export async function saveEntry(
   user: CurrentUser,
   input: z.infer<typeof saveEntrySchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
-  return mutateCompetition(user, competitionId, "score", (work) => {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(user, target, "score", (work) => {
     const match = work.find(input.matchId);
     requireOpen(match);
     const slot = match.field.find((item) => item.entryId === input.entryId);
@@ -239,8 +244,8 @@ export async function startMatch(
   user: CurrentUser,
   input: z.infer<typeof matchTargetSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
-  return mutateCompetition(user, competitionId, "score", (work) => {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(user, target, "score", (work) => {
     const match = load(work, input);
     requireOpen(match);
     if (match.status === "live") return {};
@@ -260,10 +265,10 @@ export async function finalizeMatch(
   user: CurrentUser,
   input: z.infer<typeof finalizeSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
+  const target = await competitionOf(input.matchId);
   return mutateCompetition(
     user,
-    competitionId,
+    target,
     "score",
     (work) => {
       const match = load(work, input);
@@ -289,10 +294,10 @@ export async function awardWalkover(
   user: CurrentUser,
   input: z.infer<typeof walkoverSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
+  const target = await competitionOf(input.matchId);
   return mutateCompetition(
     user,
-    competitionId,
+    target,
     "score",
     (work) => {
       const match = load(work, input);
@@ -323,10 +328,10 @@ export async function correctMatch(
   user: CurrentUser,
   input: z.infer<typeof correctSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
+  const target = await competitionOf(input.matchId);
   return mutateCompetition(
     user,
-    competitionId,
+    target,
     "manage",
     (work) => {
       const match = load(work, input);
@@ -358,10 +363,10 @@ export async function reopenMatch(
   user: CurrentUser,
   input: z.infer<typeof matchTargetSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
+  const target = await competitionOf(input.matchId);
   return mutateCompetition(
     user,
-    competitionId,
+    target,
     "manage",
     (work) => {
       const match = load(work, input);
@@ -387,10 +392,10 @@ export async function resetMatch(
   user: CurrentUser,
   input: z.infer<typeof matchTargetSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
+  const target = await competitionOf(input.matchId);
   return mutateCompetition(
     user,
-    competitionId,
+    target,
     "manage",
     (work) => {
       const match = load(work, input);
@@ -480,8 +485,8 @@ export async function scheduleMatch(
   user: CurrentUser,
   input: z.infer<typeof scheduleSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
-  return mutateCompetition(user, competitionId, "manage", async (work) => {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(user, target, "manage", async (work) => {
     const match = work.find(input.matchId);
     let at: Date | null = null;
     if (input.scheduledAt) {
@@ -512,8 +517,8 @@ export async function swapPlayers(
   user: CurrentUser,
   input: z.infer<typeof swapSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
-  return mutateCompetition(user, competitionId, "manage", (work) => {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(user, target, "manage", (work) => {
     const match = load(work, input);
     const mine = match.sides[input.side === "a" ? 0 : 1];
     if (match.stage !== "knockout" || mine?.source.type !== "entry")
@@ -604,8 +609,8 @@ export async function removeExtraMatch(
   user: CurrentUser,
   input: z.infer<typeof matchTargetSchema>,
 ) {
-  const competitionId = await competitionOf(input.matchId);
-  return mutateCompetition(user, competitionId, "manage", (work) => {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(user, target, "manage", (work) => {
     const match = load(work, input);
     if (match.stage !== "extra")
       throw new AppError(

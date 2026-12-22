@@ -57,7 +57,7 @@ function MatchList({
 }) {
   return (
     <section>
-      {title && <h2 className="mb-3 text-xl text-sport">{title}</h2>}
+      {title && <h2 className="mb-3 sporty text-2xl text-sport">{title}</h2>}
       <ol className={cn("grid gap-3", wide && "grid-cols-3")}>
         {matches.map((match) => (
           <li key={match.id} className="grid">
@@ -312,6 +312,7 @@ export default async function DisplayPage({
   // /display?sport=chess keeps a screen on one sport.
   const only = snapshot?.event.sports.find((item) => item === query.sport);
   const scenes = snapshot ? buildScenes(snapshot, only) : [];
+  const live = liveMatches(allMatches(snapshot?.competitions ?? []));
   return (
     <main>
       {snapshot && scenes.length > 0 ? (
@@ -322,6 +323,7 @@ export default async function DisplayPage({
           sports={snapshot.event.sports.map((sport) => ({
             sport,
             name: sports[sport].name,
+            live: live.filter((match) => match.sport === sport).length,
           }))}
           only={only}
           seconds={snapshot.event.display.seconds}
@@ -333,11 +335,11 @@ export default async function DisplayPage({
         <div
           data-tv
           data-page-sport={only}
-          className="page grid h-dvh grid-cols-[3fr_2fr] items-center gap-8"
+          className="grid h-dvh grid-cols-[3fr_2fr] items-center gap-8 px-[5vw] patterned"
         >
           <div>
             <Brand />
-            <h1 className="mt-10 text-display">
+            <h1 className="mt-10 sporty text-display">
               {only
                 ? sports[only].name
                 : (snapshot?.event.title ?? "Kite Championship")}

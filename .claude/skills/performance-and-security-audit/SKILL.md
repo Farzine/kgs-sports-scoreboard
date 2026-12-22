@@ -16,9 +16,9 @@ description: Checklist for auditing permissions, input validation, secrets, bund
 
 ## Performance
 
-1. Run `npm run build`. Only the home page and winner screen may load three.js, and only after the page is usable.
+1. Run `npm run build`. Only the 3D worker may load three.js, and only after the page is usable.
 2. A public page view with a warm cache makes one small query for the revision.
-3. Confirm that polling slows down in a hidden tab.
+3. Confirm that a hidden tab closes its live stream, and that a page without a stream still polls.
 4. Check that new queries use an index with `.explain()`.
 
 Report findings with file, line, how to reproduce, and how serious. Do not report what you have not confirmed.

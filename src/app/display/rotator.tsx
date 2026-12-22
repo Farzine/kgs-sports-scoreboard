@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Emblem } from "@/components/brand/emblem";
 import type { NavSport } from "@/components/site/header";
+import { LiveBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,7 @@ export function Rotator({
 
   if (!scene) return null;
   const name = sports.find((item) => item.sport === scene.sport)?.name;
+  const live = sports.find((item) => item.sport === scene.sport)?.live ?? 0;
   const control = cn(buttonVariants({ variant: "ghost", size: "icon" }));
   return (
     <div
@@ -118,24 +120,49 @@ export function Rotator({
         if (event.key === "ArrowLeft") go(-1);
       }}
     >
-      <header className="flex items-center gap-6 border-b-4 border-primary bg-secondary px-[3vw] py-[1.4vh]">
-        {scene.sport && <Emblem sport={scene.sport} className="size-20" />}
-        <h1 className="flex min-w-0 flex-1 items-baseline gap-5">
-          <span className="text-5xl font-bold whitespace-nowrap text-primary">
+      <header className="striped relative isolate flex items-center gap-6 overflow-hidden bg-secondary px-[3vw] pt-[2vh] pb-[1.4vh]">
+        <span
+          aria-hidden
+          className="absolute inset-0 -z-10 opacity-60 patterned"
+        />
+        {scene.sport && (
+          <Emblem
+            key={scene.sport}
+            sport={scene.sport}
+            large
+            className="size-22 animate-rise"
+          />
+        )}
+        <h1 className="flex min-w-0 flex-1 items-center gap-6">
+          <span className="sporty text-6xl whitespace-nowrap text-primary">
             {name ?? "All sports"}
           </span>
-          <span className="truncate text-3xl font-semibold">{scene.title}</span>
+          <span className="line-clamp-2 text-3xl leading-tight font-semibold text-balance">
+            {scene.title}
+          </span>
         </h1>
+        {live > 0 && <LiveBadge className="text-2xl">{live} live</LiveBadge>}
         {brand}
         <Clock timezone={timezone} />
       </header>
       <section
         key={scene.key}
         aria-label={`${name ?? "All sports"}: ${scene.title}`}
-        className="flex min-h-0 flex-1 animate-in flex-col justify-center px-[3vw] py-[2.5vh] duration-500 fade-in"
+        className="flex min-h-0 flex-1 animate-in flex-col justify-center px-[3vw] py-[2.5vh] duration-500 ease-out fade-in slide-in-from-right-16"
       >
         {scene.content}
       </section>
+      <div aria-hidden className="h-1 bg-border">
+        {scenes.length > 1 && !paused && (
+          <div
+            key={scene.key}
+            className="h-full origin-left bg-(image:--stripe)"
+            style={{
+              animation: `grow ${scene.key.startsWith("winner:") ? seconds * 1.5 : seconds}s linear both`,
+            }}
+          />
+        )}
+      </div>
       <footer className="flex h-[7vh] items-center gap-4 border-t border-border bg-secondary px-[3vw]">
         <p className="flex-1 truncate text-lg">{message}</p>
         <div className="flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
@@ -188,7 +215,7 @@ export function Rotator({
                     aria-current={
                       item.sport === scene.sport ? "true" : undefined
                     }
-                    className="flex h-[5vh] items-center gap-2 rounded-full px-3 font-semibold text-muted-foreground aria-[current]:bg-background aria-[current]:text-sport aria-[current]:ring-2 aria-[current]:ring-sport"
+                    className="flex h-[5vh] items-center gap-2 rounded-md px-3 sporty text-muted-foreground aria-[current]:bg-sport aria-[current]:text-primary-foreground"
                   >
                     <Emblem sport={item.sport} className="size-7" />
                     {item.name}

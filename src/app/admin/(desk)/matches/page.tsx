@@ -7,6 +7,7 @@ import { MatchPanel } from "@/components/scoring/match-panel";
 import { Empty } from "@/components/site/section";
 import { MatchState } from "@/components/sports/match-card";
 import { bySchedule, isBye, liveMatches, recentMatches } from "@/lib/select";
+import { idSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { matchHistory } from "@/server/audit";
 import type { MatchView } from "@/server/views";
@@ -19,10 +20,15 @@ const playable = (match: MatchView) => match.sides.every((side) => side.known);
 export default async function MatchesPage({
   searchParams,
 }: PageProps<"/admin/matches">) {
-  const { event, competitions, canManage, canScore } = await getDesk();
   const query = await searchParams;
   const text = (name: string) =>
     typeof query[name] === "string" ? query[name] : "";
+  // Both at once. The history is shown only if the match is on this desk.
+  const [{ event, competitions, canManage, canScore }, history] =
+    await Promise.all([
+      getDesk(),
+      idSchema.safeParse(text("m")).success ? matchHistory(text("m")) : [],
+    ]);
   const [q, show, round] = [
     text("q").toLowerCase(),
     text("show"),
@@ -76,7 +82,6 @@ export default async function MatchesPage({
   const selected = competitions
     .flatMap((item) => item.matches.map((match) => ({ item, match })))
     .find(({ match }) => match.id === text("m"));
-  const history = selected ? await matchHistory(selected.match.id) : [];
   const link = (match?: MatchView) => {
     const params = new URLSearchParams();
     for (const key of ["q", "competition", "round", "show"])
@@ -87,7 +92,7 @@ export default async function MatchesPage({
 
   return (
     <>
-      <div className={cn(selected && "max-xl:hidden")}>
+      <div className={cn(selected && "max-lg:hidden")}>
         <PageTitle title="Score desk">
           Choose a match, enter the score, then make it final. The public site
           follows by itself.
@@ -126,10 +131,11 @@ export default async function MatchesPage({
       <div
         className={cn(
           "grid items-start gap-6",
-          selected && "xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]",
+          selected &&
+            "lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]",
         )}
       >
-        <div className={cn("space-y-8", selected && "max-xl:hidden")}>
+        <div className={cn("space-y-8", selected && "max-lg:hidden")}>
           {!groups.length && (
             <Empty>
               {all.length
@@ -204,10 +210,10 @@ export default async function MatchesPage({
           ))}
         </div>
         {selected && (
-          <div className="min-w-0 xl:sticky xl:top-6">
+          <div className="min-w-0 lg:sticky lg:top-6">
             <Link
               href={link()}
-              className="mb-3 inline-flex h-11 items-center font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground xl:hidden"
+              className="mb-3 inline-flex h-11 items-center font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground lg:hidden"
             >
               Back to all matches
             </Link>

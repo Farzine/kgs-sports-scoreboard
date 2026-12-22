@@ -48,7 +48,7 @@ export default async function ResultsPage() {
               key={item.id}
               id={item.id}
               aria-labelledby={`${item.id}-name`}
-              className="scroll-mt-20 rounded-lg border border-border bg-card p-4 sm:p-6"
+              className="min-w-0 scroll-mt-20 rounded-lg border border-border bg-card p-4 sm:p-6"
             >
               <div className="flex flex-wrap items-center gap-4">
                 <Emblem sport={item.sport} className="size-10" />

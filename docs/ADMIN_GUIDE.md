@@ -37,7 +37,7 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
 Set the event to **Live** and open the **Score desk**.
 
 1. Find the match by name, round or table.
-2. Enter the score. It is saved after a moment and the public sees it within a few seconds. The first score starts the match.
+2. Enter the score. It is saved at once and the public sees it about a second later. The first score starts the match.
 3. Press **Finalize**. Only now does it count. Winners move to their next match by themselves.
 
 | Sport          | How to enter it                                                                                     |

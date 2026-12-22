@@ -1,6 +1,8 @@
+import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageMotion } from "@/components/site/page-motion";
 import { MatchGrid } from "@/components/sports/match-card";
 import {
   Facts,
@@ -70,82 +72,90 @@ export default async function MatchPage({ params }: Props) {
   );
 
   return (
-    <div
-      className="page max-w-5xl pt-8 lg:pt-12"
-      data-sport={match.sport}
-      data-page-sport={match.sport}
-    >
-      <p className="mb-5">
-        <Link
-          href={sportPath(competition)}
-          className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
-        >
-          All of {competition.name}
-        </Link>
-      </p>
-      <h1 className={match.sides.length ? "sr-only" : "mb-8 text-title"}>
-        {title(match)}
-      </h1>
-      {match.sides.length > 0 && !isBye(match) && (
-        <Scoreboard match={match} timezone={timezone} />
-      )}
-      {isBye(match) && (
-        <p className="text-lg">
-          {match.sides.find((side) => side.known)?.name} has a bye and goes
-          straight to the next round.
+    <PageMotion>
+      <div
+        className="page max-w-5xl pt-6 lg:pt-10"
+        data-sport={match.sport}
+        data-page-sport={match.sport}
+      >
+        <p className="mb-3">
+          <Link
+            href={sportPath(competition)}
+            className="group inline-flex min-h-11 items-center gap-1 font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft
+              className="size-5 transition-transform group-hover:-translate-x-1"
+              aria-hidden
+            />
+            All of {competition.name}
+          </Link>
         </p>
-      )}
-      {table && (
-        <RoundTable
-          table={table}
-          entries={competition.entries}
-          sport={match.sport}
-          entered={
-            new Set(
-              competition.matches
-                .filter((item) => item.round === match.round)
-                .flatMap((item) => item.field)
-                .filter((slot) => slot.entered)
-                .map((slot) => slot.entryId),
-            )
-          }
-        />
-      )}
-      <div className="mt-12 space-y-14">
-        <MatchDetails match={match} rules={competition.rules} />
-        <RunDetails match={match} />
-        <section>
-          <h2 className="mb-2 text-heading">About this match</h2>
-          <Facts
-            items={[
-              ["Status", STATUS_LABELS[match.status]],
-              ...(match.scheduledAt
-                ? ([
-                    [
-                      "Planned for",
-                      formatDateTime(match.scheduledAt, timezone),
-                    ],
-                  ] as [string, string][])
-                : []),
-              ...(match.venue
-                ? ([["Where", match.venue]] as [string, string][])
-                : []),
-              ["Rules", competition.rulesText],
-              ...onward,
-            ]}
+        <h1
+          className={match.sides.length ? "sr-only" : "mb-8 sporty text-title"}
+        >
+          {title(match)}
+        </h1>
+        {match.sides.length > 0 && !isBye(match) && (
+          <Scoreboard match={match} timezone={timezone} />
+        )}
+        {isBye(match) && (
+          <p className="text-lg">
+            {match.sides.find((side) => side.known)?.name} has a bye and goes
+            straight to the next round.
+          </p>
+        )}
+        {table && (
+          <RoundTable
+            table={table}
+            entries={competition.entries}
+            sport={match.sport}
+            entered={
+              new Set(
+                competition.matches
+                  .filter((item) => item.round === match.round)
+                  .flatMap((item) => item.field)
+                  .filter((slot) => slot.entered)
+                  .map((slot) => slot.entryId),
+              )
+            }
           />
-        </section>
-        {earlier.length > 0 && (
+        )}
+        <div className="mt-12 space-y-14">
+          <MatchDetails match={match} rules={competition.rules} />
+          <RunDetails match={match} />
           <section>
-            <h2 className="mb-4 text-heading">How they got here</h2>
-            <MatchGrid
-              matches={earlier.slice(0, 9)}
-              timezone={timezone}
-              context="round"
+            <h2 className="mb-2 sporty text-heading">About this match</h2>
+            <Facts
+              items={[
+                ["Status", STATUS_LABELS[match.status]],
+                ...(match.scheduledAt
+                  ? ([
+                      [
+                        "Planned for",
+                        formatDateTime(match.scheduledAt, timezone),
+                      ],
+                    ] as [string, string][])
+                  : []),
+                ...(match.venue
+                  ? ([["Where", match.venue]] as [string, string][])
+                  : []),
+                ["Rules", competition.rulesText],
+                ...onward,
+              ]}
             />
           </section>
-        )}
+          {earlier.length > 0 && (
+            <section>
+              <h2 className="mb-4 sporty text-heading">How they got here</h2>
+              <MatchGrid
+                matches={earlier.slice(0, 9)}
+                timezone={timezone}
+                context="round"
+              />
+            </section>
+          )}
+        </div>
       </div>
-    </div>
+    </PageMotion>
   );
 }

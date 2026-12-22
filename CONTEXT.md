@@ -15,6 +15,7 @@ Read this first. Update it at the end of every milestone.
 | 7   | TV display                                                  | Done  |
 | 8   | End-to-end tests, visual review, documentation, final audit | Done  |
 | 9   | Clearer interface: champions, sport colours, TV, 3D objects | Done  |
+| 10  | Real sport colours, new kite, navigation, motion, speed     | Done  |
 
 ## Where things are
 
@@ -24,13 +25,14 @@ Read this first. Update it at the end of every milestone.
 - `src/components/scoring`: one score form per sport. `draft.ts` holds unsaved scores.
 - `src/components/admin/run.tsx`: `useRun()` calls a Server Action, shows the outcome and asks before scores are cleared.
 - `src/lib/progress.ts` says how far a competition is, who leads and who won. The event cards, the step path and the podium use it.
-- `src/components/brand/three`: one moving 3D object per sport and the kite. `src/lib/physics.ts` holds their physics.
+- `src/components/brand/three`: one moving 3D object per sport and the kite, run by `worker.ts` away from the page. `src/lib/physics.ts` holds their physics. Their pictures are in `src/assets/sports`.
+- `src/server/live.ts` hears about new scores from MongoDB. `/api/live/stream` passes them on to open pages, `/api/live` is the safety net.
 - `tests/integration` runs the services against a real replica set. `tests/e2e` runs the production build with demo data.
 
 ## Good to know
 
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
-- Work happens on the branch `kite-championship`. The interface changes of milestone 9 are on `ui-issues`. `main` still holds only the first commit. Commit and push when the user asks.
+- Work happens on the branch `kite-championship`. Milestones 9 and 10 are on `ui-issues`. `main` still holds only the first commit. Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
 - The demo draw is the same every time. Browser tests rely on some of its matches. A change to `scripts/seed-demo.ts` or to the draws can change who plays whom.
 - An organiser's order for a tie counts only for exactly the players it was made for (`tieDecisions`).
@@ -42,5 +44,6 @@ Read this first. Update it at the end of every milestone.
 - Merging `kite-championship` into `main` and deploying are up to the user.
 - On 22 December 2026 a test run of `admin:create` added a super admin `setup-check@example.com` to the remote database that `.env.local` pointed to at that time. Its password is lost, so nobody can sign in with it. It should be removed when the user agrees.
 - An address without a database name puts the data in a database called `test`. The user was told and may have fixed it since.
-- Not tested on the real Atlas cluster or on Vercel. On a laptop, 200 spectators polling the production build for 20 seconds caused no errors (95% of polls under 0.15 s, 95% of pages under 0.35 s).
+- Not tested on Vercel. On a laptop, with a database 45 ms away, 200 connected spectators all had a new score within 1.3 seconds of the tap, and one spectator after about 1.1 seconds.
+- The colours of FIFA and Need for Speed are our choice from their public artwork. Neither publishes a list of colour codes.
 - The old site's admin routes and Server Actions do not check who is calling. See `docs/LEGACY_AUDIT.md`.

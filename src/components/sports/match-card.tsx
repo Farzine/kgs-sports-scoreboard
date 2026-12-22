@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
-import Link from "next/link";
 import { Emblem } from "@/components/brand/emblem";
-import { LiveBadge } from "@/components/ui/badge";
+import { LiveBadge, LiveEdge } from "@/components/ui/badge";
+import { QuickLink } from "@/components/ui/quick-link";
 import { formatClock } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 import type { MatchView, SideView } from "@/server/views";
@@ -47,7 +47,10 @@ export function Score({
   className?: string;
 }) {
   return (
-    <span key={value} className={cn("animate-score score", className)}>
+    <span
+      key={value}
+      className={cn("inline-block animate-score score", className)}
+    >
       {value}
     </span>
   );
@@ -60,7 +63,7 @@ export function MatchState({
   match: MatchView;
   timezone: string;
 }) {
-  if (match.status === "live") return <LiveBadge />;
+  if (match.status === "live") return <LiveBadge className="text-xs" />;
   if (match.status === "completed")
     return <span className="text-sm text-muted-foreground">Finished</span>;
   return (
@@ -106,7 +109,7 @@ function SideRow({ match, side }: { match: MatchView; side: Side }) {
           value={score}
           className={cn(
             "min-w-7 text-right",
-            score.length > 4 ? "text-lg" : "text-2xl",
+            score.length > 4 ? "text-lg" : "text-3xl",
           )}
         />
       )}
@@ -160,16 +163,20 @@ export function MatchCard({
 }) {
   const detail = match.summary?.detail ?? match.note;
   return (
-    <Link
+    <QuickLink
       href={href}
       data-sport={match.sport}
       data-status={match.status}
-      className="group flex flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-input"
+      className="group striped relative flex flex-col overflow-hidden rounded-lg border border-border bg-card p-4 pt-5 transition-[translate,border-color] duration-200 hover:-translate-y-0.5 hover:border-sport"
     >
+      {match.status === "live" && <LiveEdge />}
       <div className="mb-2 flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2.5 text-sm">
           {context === "competition" && (
-            <Emblem sport={match.sport} className="size-6" />
+            <Emblem
+              sport={match.sport}
+              className="size-7 transition-transform duration-200 group-hover:scale-120"
+            />
           )}
           <span className="truncate">
             {context === "competition" && (
@@ -194,7 +201,7 @@ export function MatchCard({
           <span className="shrink-0">{match.venue}</span>
         </p>
       )}
-    </Link>
+    </QuickLink>
   );
 }
 

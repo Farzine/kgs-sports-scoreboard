@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { Emblem } from "@/components/brand/emblem";
+import { LiveEdge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { MatchView } from "@/server/views";
 import type { Side } from "@/sports";
@@ -19,7 +20,7 @@ function Player({ match, side }: { match: MatchView; side: Side }) {
     >
       <span
         className={cn(
-          "text-[clamp(1.125rem,0.7rem+2.1cqi,2.75rem)] leading-[1.05] font-bold tracking-tight break-words hyphens-auto",
+          "max-w-full sporty text-[clamp(0.8125rem,0.2rem+3.2cqi,3rem)] leading-none break-words hyphens-auto",
           lost && "text-muted-foreground",
           won && "text-champion",
           !player.known && "text-xl font-medium text-muted-foreground",
@@ -37,6 +38,29 @@ function Player({ match, side }: { match: MatchView; side: Side }) {
   );
 }
 
+/** A flap of the board with one number on it. */
+const Plate = ({
+  value,
+  size,
+  long,
+}: {
+  value: string;
+  size: string;
+  long: boolean;
+}) => (
+  <span
+    className={cn(
+      "relative inline-grid place-items-center overflow-hidden rounded-md border border-border bg-background px-[0.16em] py-[0.08em] shadow-[inset_0_0.06em_0_rgb(255_255_255/0.07)]",
+      !long && "min-w-[1.02em]",
+      size,
+    )}
+  >
+    <Score value={value} />
+    {/* The gap between the two halves of the flap. */}
+    <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-black/45" />
+  </span>
+);
+
 /** One match as the main thing on the page. */
 export function Scoreboard({
   match,
@@ -52,7 +76,7 @@ export function Scoreboard({
   const long = summary && Math.max(summary.a.length, summary.b.length) > 4;
   const size = long
     ? "text-[clamp(1.4rem,0.6rem+3.7cqi,3.75rem)]"
-    : "text-[clamp(3.25rem,1.5rem+7.6cqi,8.5rem)]";
+    : "text-[clamp(2.5rem,0.9rem+7.8cqi,8rem)]";
   const title = (
     <>
       <span className="font-semibold">{match.competition}</span>{" "}
@@ -63,11 +87,16 @@ export function Scoreboard({
     <article
       data-sport={match.sport}
       data-status={match.status}
-      className="@container relative overflow-hidden rounded-lg border border-t-4 border-border border-t-sport bg-card"
+      className="group @container striped relative isolate overflow-hidden rounded-lg border border-border bg-card transition-colors has-[a:hover]:border-sport"
     >
-      <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-6">
+      <span
+        aria-hidden
+        className="absolute inset-0 -z-10 opacity-35 patterned"
+      />
+      {match.status === "live" && <LiveEdge />}
+      <header className="flex items-center justify-between gap-4 border-b border-border bg-card/70 px-4 pt-4 pb-3 sm:px-6">
         <span className="flex min-w-0 items-center gap-3">
-          <Emblem sport={match.sport} className="size-8" />
+          <Emblem sport={match.sport} className="size-9" />
           <span className="leading-snug">
             {linked ? (
               <Link
@@ -83,7 +112,7 @@ export function Scoreboard({
         </span>
         <MatchState match={match} timezone={timezone} />
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 px-4 py-7 sm:gap-8 sm:px-6 lg:py-9">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 px-2.5 py-7 lg:py-9 @sm:gap-4 @sm:px-4 @2xl:gap-8 @2xl:px-6">
         <Player match={match} side="a" />
         <div className="text-center">
           {summary ? (
@@ -94,12 +123,15 @@ export function Scoreboard({
               )}
               aria-label={`${summary.a} to ${summary.b}`}
             >
-              <Score value={summary.a} className={size} />
+              <Plate value={summary.a} long={Boolean(long)} size={size} />
               <span
                 aria-hidden
-                className="h-[3px] w-4 shrink-0 rounded-full bg-input sm:w-6"
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full bg-sport sm:size-2.5",
+                  match.status === "live" && "animate-live",
+                )}
               />
-              <Score value={summary.b} className={size} />
+              <Plate value={summary.b} long={Boolean(long)} size={size} />
             </p>
           ) : (
             <p className="text-2xl font-semibold text-muted-foreground">

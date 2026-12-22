@@ -47,7 +47,11 @@ const featured = () => ({
   status: { $in: [...PUBLIC_STATUSES] },
 });
 
-const revisionOf = (event: Pick<EventDoc, "_id" | "revision">) =>
+/** Whether this is the event on the public site. */
+export const isShown = (event: Pick<EventDoc, "featured" | "status">) =>
+  event.featured && PUBLIC_STATUSES.includes(event.status);
+
+export const revisionOf = (event: Pick<EventDoc, "_id" | "revision">) =>
   `${event._id}.${event.revision}`;
 
 export async function getRevision(): Promise<string> {
@@ -64,7 +68,11 @@ let latest: { revision: string; data: Promise<Snapshot> } | null = null;
 export const getSnapshot = cache(async (): Promise<Snapshot | null> => {
   await connect();
   const event = await Events.findOne(featured()).lean();
-  if (!event) return null;
+  return event && snapshotOf(event);
+});
+
+/** The one loaded snapshot, or a new one when the event has moved on. */
+export function snapshotOf(event: EventDoc): Promise<Snapshot> {
   const revision = revisionOf(event);
   if (latest?.revision !== revision) {
     const data = load(event, revision);
@@ -74,7 +82,7 @@ export const getSnapshot = cache(async (): Promise<Snapshot | null> => {
     });
   }
   return latest!.data;
-});
+}
 
 async function load(event: EventDoc, revision: string): Promise<Snapshot> {
   const competitions = await loadCompetitions(String(event._id), true);

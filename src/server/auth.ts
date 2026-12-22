@@ -127,16 +127,29 @@ export async function userForToken(
 ): Promise<CurrentUser | null> {
   if (!token) return null;
   await connect();
-  const session = await Sessions.findOne({
-    tokenHash: hashToken(token),
-    expiresAt: { $gt: new Date() },
-  }).lean();
-  if (!session) return null;
-  const user = await Users.findOne({
-    _id: session.userId,
-    disabled: false,
-  }).lean();
-  return user && toCurrentUser(user);
+  // Every admin page and every score starts here, so it is one round trip.
+  const [found] = await Sessions.aggregate<{ user: UserDoc }>([
+    {
+      $match: {
+        tokenHash: hashToken(token),
+        expiresAt: { $gt: new Date() },
+      },
+    },
+    {
+      $lookup: {
+        from: Users.collection.name,
+        localField: "userId",
+        foreignField: "_id",
+        pipeline: [
+          { $match: { disabled: false } },
+          { $project: { passwordHash: 0 } },
+        ],
+        as: "user",
+      },
+    },
+    { $unwind: "$user" },
+  ]);
+  return found ? toCurrentUser(found.user) : null;
 }
 
 export async function signOut(token: string | undefined) {
