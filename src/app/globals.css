@@ -1,0 +1,457 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Design tokens. Names follow shadcn/ui, so components added with its CLI
+ * pick up this look. Add colours and sizes here, never in a component.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Shared pages are neutral, so that the colour of a sport stands out. */
+  --background: #090b0a;
+  --card: #121513;
+  --popover: #1a1e1b;
+  --secondary: #222723;
+  --border: #303731;
+  --input: #687169;
+
+  --foreground: #f5f8f3;
+  --muted-foreground: #adb6ae;
+
+  /* Lime: actions and winners. Inside a sport, the sport's own colour. */
+  --primary: #b1d81b;
+  --primary-foreground: #0a1403;
+  --champion: #ffdf7a;
+  --ring: #cbff00;
+
+  /* The live sign, and nothing else. It is a filled shape on every page. */
+  --live: #e0122f;
+  --live-foreground: #ffffff;
+  --destructive: #ff6b66;
+
+  --gold: #f0c04a;
+  --silver: #c9d3da;
+  --bronze: #cf9064;
+
+  /* Overridden by [data-sport]. */
+  --sport: var(--primary);
+  /* Pages about the whole event: one colour of every sport. */
+  --stripe: linear-gradient(
+    90deg,
+    #2f5bff 0 20%,
+    #f0d9b5 0 40%,
+    #ff2d8a 0 60%,
+    #0f9a50 0 80%,
+    #e0261c 0
+  );
+  /* Large facets, cut like the kite. */
+  --pattern:
+    linear-gradient(118deg, #0000 0 54%, #b1d81b12 0 71%, #0000 0),
+    linear-gradient(62deg, #0000 0 66%, #b1d81b0e 0 84%, #0000 0),
+    radial-gradient(55% 90% at 80% 38%, #3f620c80, #0000 72%);
+}
+
+/*
+ * A sport colours everything inside [data-sport]: surfaces, lines and buttons.
+ * A page about one sport sets data-page-sport, which reaches the whole screen,
+ * header and footer included.
+ *
+ * --sport    text, buttons and lines
+ * --tone     what the surfaces are tinted with
+ * --stripe   the colours of the real thing, as a band
+ * --pattern  the same as a backdrop for large areas
+ */
+
+/* World Cup 2026: blue, green and red of the three hosts, as on the ball. */
+[data-sport="fifa"],
+:root:has([data-page-sport="fifa"]) {
+  --sport: #7ea2ff;
+  --tone: #2b4bd8;
+  --stripe: linear-gradient(90deg, #2f5bff 0 33.4%, #3cac3b 0 66.7%, #e61d25 0);
+  --pattern:
+    radial-gradient(38% 90% at 100% 0%, #e61d2580, transparent),
+    radial-gradient(42% 110% at 72% 100%, #3cac3b80, transparent),
+    radial-gradient(50% 120% at 38% 0%, #2f5bff80, transparent);
+}
+/* The light and the dark square of a wooden board, and ebony. */
+[data-sport="chess"],
+:root:has([data-page-sport="chess"]) {
+  --sport: #f0d9b5;
+  --tone: #b58863;
+  --stripe: repeating-conic-gradient(#f0d9b5 0 25%, #6b4a30 0 50%) 0 0 / 12px
+    100%;
+  --pattern: repeating-conic-gradient(#b5886340 0 25%, transparent 0 50%) 0 0 /
+    8rem 8rem;
+}
+/* Need for Speed at night: hot pink and cyan neon on a violet sky. */
+[data-sport="nfs"],
+:root:has([data-page-sport="nfs"]) {
+  --sport: #ff5fae;
+  --tone: #6a2be0;
+  --stripe: linear-gradient(90deg, #ff2d8a, #8a35ff 50%, #1fd6ff);
+  --pattern:
+    repeating-linear-gradient(
+      102deg,
+      transparent 0 5.5rem,
+      #1fd6ff24 0 5.7rem,
+      transparent 0 9rem,
+      #ff2d8a30 0 9.4rem
+    ),
+    radial-gradient(45% 120% at 90% 100%, #ff2d8a70, transparent),
+    radial-gradient(45% 120% at 45% 0%, #1fd6ff40, transparent);
+}
+/* A classic board: black and cream beds, red and green rings. */
+[data-sport="darts"],
+:root:has([data-page-sport="darts"]) {
+  --sport: #45cd82;
+  --tone: #2c6b47;
+  --stripe: repeating-linear-gradient(
+    90deg,
+    #d9252d 0 1.5rem,
+    #efe0c0 0 3rem,
+    #0f9a50 0 4.5rem,
+    #0b0a09 0 6rem
+  );
+  --pattern:
+    radial-gradient(
+      circle at 82% 50%,
+      #d9252d90 0 1.2rem,
+      #0f9a5090 0 2.6rem,
+      transparent 0 13rem,
+      #d9252d50 0 14.2rem,
+      transparent 0 23rem,
+      #0f9a5050 0 24.2rem,
+      transparent 0
+    ),
+    repeating-conic-gradient(
+      from 9deg at 82% 50%,
+      #efe0c01f 0 18deg,
+      #0000 0 36deg
+    );
+}
+/* The bat, red on one side and black on the other, and the white ball. */
+[data-sport="table-tennis"],
+:root:has([data-page-sport="table-tennis"]) {
+  --sport: #ff6a5e;
+  --tone: #a3201a;
+  --stripe: linear-gradient(90deg, #e0261c 0 47%, #ffffff 0 53%, #3a3a3d 0);
+  --pattern:
+    linear-gradient(105deg, transparent 0 58%, #ffffff66 0 58.3%, #0000 0),
+    linear-gradient(105deg, #e0261c5c 0 58%, #00000080 0);
+  /* On red the live sign is the white ball. */
+  --live: #ffffff;
+  --live-foreground: #c5131f;
+}
+[data-sport],
+:root:has([data-page-sport]) {
+  --background: color-mix(in oklab, var(--tone) 13%, #050606);
+  --card: color-mix(in oklab, var(--tone) 24%, #080909);
+  --popover: color-mix(in oklab, var(--tone) 31%, #090a0a);
+  --secondary: color-mix(in oklab, var(--tone) 39%, #0b0c0c);
+  --border: color-mix(in oklab, var(--tone) 58%, #101111);
+  --input: color-mix(in oklab, var(--sport) 58%, #101111);
+  --muted-foreground: color-mix(in oklab, var(--sport) 20%, #bcc3be);
+  --primary: var(--sport);
+  --primary-foreground: color-mix(in oklab, var(--tone) 14%, #050606);
+  --ring: var(--sport);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-secondary: var(--secondary);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-champion: var(--champion);
+  --color-ring: var(--ring);
+  --color-live: var(--live);
+  --color-live-foreground: var(--live-foreground);
+  --color-destructive: var(--destructive);
+  --color-gold: var(--gold);
+  --color-silver: var(--silver);
+  --color-bronze: var(--bronze);
+  --color-sport: var(--sport);
+
+  --font-sans: var(--font-urbanist), system-ui, sans-serif;
+  --font-score: var(--font-saira), var(--font-urbanist), sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.35;
+  --text-heading: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+  --text-heading--line-height: 1.15;
+  --text-title: clamp(2.25rem, 1.6rem + 2.8vw, 4rem);
+  --text-title--line-height: 1.02;
+  --text-display: clamp(2.5rem, 1.1rem + 6.9vw, 7.75rem);
+  --text-display--line-height: 0.88;
+
+  --animate-score: score 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+  --animate-live: live 1.6s ease-in-out infinite;
+  --animate-ping: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-sheen: sheen 3.2s ease-in-out infinite;
+  --animate-scan: scan 2.4s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-rush: rush 7s linear infinite;
+}
+
+/*
+ * Both colours go through the same mix on purpose. Chrome blends a hex colour
+ * and a mixed one with the wrong units, which flashes bright green.
+ */
+@keyframes score {
+  0% {
+    color: color-mix(in oklab, var(--primary) 100%, black 0%);
+    transform: translateY(-0.45em) scale(1.12);
+  }
+  100% {
+    color: color-mix(in oklab, currentcolor 100%, black 0%);
+    transform: none;
+  }
+}
+@keyframes live {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* Rings that leave the dot of the live sign, as from a mast. */
+@keyframes ping {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  75%,
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+/* Light that runs over a surface now and then. Without motion there is none. */
+@keyframes sheen {
+  0%,
+  45% {
+    opacity: 1;
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  85%,
+  to {
+    opacity: 1;
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+/* A match in play: a light runs along its top edge. */
+@keyframes scan {
+  from {
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(400%);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+/* Streaks of speed behind the title. */
+@keyframes rush {
+  from {
+    transform: translateX(60vw);
+  }
+  to {
+    transform: translateX(-140vw);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0.2;
+    transform: translateY(2.5rem);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scroll-padding-top: 6rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* On the TV display every size follows the screen, from HD to 4K. */
+  html:has([data-tv]) {
+    font-size: clamp(12px, min(1.12vw, 2vh), 60px);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+}
+
+/* Numbers people came to see: narrow, heavy, and never jumping about. */
+@utility score {
+  font-family: var(--font-score);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Words on a jersey or a scoreboard: titles, navigation, signs. */
+@utility sporty {
+  font-family: var(--font-score);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+/* A band in the colours of the sport along the top edge. */
+@utility striped {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 5px;
+    background: var(--stripe);
+  }
+}
+
+/* The colours of the sport as a backdrop. */
+@utility patterned {
+  background: var(--pattern);
+}
+
+/* A leaning plate behind the content, so that the words stay upright. */
+@utility slant {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    transform: skewX(-10deg);
+    border-radius: 4px;
+    background: var(--plate, var(--primary));
+    transition:
+      background-color 0.15s,
+      transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+}
+
+/* Comes up while it scrolls into view. Browsers without this show it still. */
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(100%, 14rem);
+    }
+  }
+}
+
+/* How far the page is scrolled, drawn without any script. */
+@utility scroll-bar {
+  transform-origin: left;
+  background: var(--stripe);
+  @supports (animation-timeline: scroll()) {
+    animation: grow linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@utility page {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+/* From page to page. A new score does not run this, only a new address. */
+::view-transition-old(.page-out) {
+  animation: page-out 0.12s ease-in both;
+}
+::view-transition-new(.page-in) {
+  animation: page-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
+}
+/* The bar at the top does not take part, and can be used all the while. */
+::view-transition {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    /* Exactly zero, or code that sets a size and measures it reads the old one. */
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

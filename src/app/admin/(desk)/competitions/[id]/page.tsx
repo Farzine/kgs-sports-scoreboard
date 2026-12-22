@@ -1,0 +1,221 @@
+import { ClipboardPen, ExternalLink } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CompetitionForm } from "@/components/admin/competition-form";
+import {
+  DangerZone,
+  EntriesDesk,
+  PublishButton,
+  SwapPlayers,
+} from "@/components/admin/entries-desk";
+import { PageTitle } from "@/components/admin/page-title";
+import { Empty } from "@/components/site/section";
+import { Bracket } from "@/components/sports/bracket";
+import { MatchGrid } from "@/components/sports/match-card";
+import { Standings } from "@/components/sports/tables";
+import { Button } from "@/components/ui/button";
+import { LinkTabs } from "@/components/ui/tabs";
+import { COMPETITION_STATUS_LABELS } from "@/lib/constants";
+import { bySchedule, sportPath } from "@/lib/select";
+import { toLocalInput } from "@/lib/time";
+import { listParticipants } from "@/server/participants";
+import { getDesk } from "@/server/workspace";
+import { FORMAT_LABELS, sports } from "@/sports";
+import { drawProblem } from "@/tournament/draw";
+
+export const metadata: Metadata = { title: "Competition" };
+
+export default async function CompetitionPage({
+  params,
+  searchParams,
+}: PageProps<"/admin/competitions/[id]">) {
+  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const { user, event, competitions, canManage } = await getDesk();
+  const competition = competitions.find((item) => item.id === id);
+  if (!competition) notFound();
+  const { matches, entries, sport, format, name } = competition;
+  const drawn = matches.length > 0;
+  const target = { id, name };
+  const base = `/admin/competitions/${id}`;
+  const current = tab === "settings" && canManage ? "settings" : "draw";
+
+  return (
+    <>
+      <PageTitle
+        title={name}
+        actions={
+          <>
+            {drawn && (
+              <Button asChild variant="secondary">
+                <Link href={`/admin/matches?competition=${id}`}>
+                  <ClipboardPen aria-hidden /> Enter scores
+                </Link>
+              </Button>
+            )}
+            {competition.published && (
+              <Button asChild variant="secondary">
+                <Link href={sportPath(competition)}>
+                  <ExternalLink aria-hidden /> Public page
+                </Link>
+              </Button>
+            )}
+            {canManage && (
+              <PublishButton
+                competition={target}
+                published={competition.published}
+              />
+            )}
+          </>
+        }
+      >
+        {sports[sport].name}, {FORMAT_LABELS[format].toLowerCase()}.{" "}
+        {COMPETITION_STATUS_LABELS[competition.status]},{" "}
+        {competition.published ? "public" : "hidden from the public"}.
+      </PageTitle>
+      <LinkTabs
+        label="Competition"
+        current={current}
+        className="mb-6"
+        tabs={[
+          {
+            key: "draw",
+            name: drawn ? "Draw" : "Entries and draw",
+            href: base,
+          },
+          ...(canManage
+            ? [
+                {
+                  key: "settings",
+                  name: "Settings",
+                  href: `${base}?tab=settings`,
+                },
+              ]
+            : []),
+        ]}
+      />
+      {current === "settings" ? (
+        <>
+          <CompetitionForm
+            sport={sport}
+            competition={{
+              id,
+              name,
+              description: competition.description,
+              venue: competition.venue,
+              startsAt: toLocalInput(competition.startsAt, event.timezone),
+              matchMinutes: competition.matchMinutes,
+              format,
+              entryKind: competition.entryKind,
+              allowRepeatEntries: competition.allowRepeatEntries,
+              rules: competition.rules as Record<string, unknown>,
+              structure: competition.structure,
+            }}
+            locks={{
+              draw: drawn,
+              started: competition.started,
+              entries: entries.length > 0,
+            }}
+          />
+          <DangerZone competition={target} drawn={drawn} />
+        </>
+      ) : drawn ? (
+        renderDraw()
+      ) : canManage ? (
+        await renderEntries()
+      ) : (
+        <Empty>The draw has not been made yet.</Empty>
+      )}
+    </>
+  );
+
+  async function renderEntries() {
+    const { participants, teams } = await listParticipants(user, event.id);
+    const inside = new Set(
+      competition!.allowRepeatEntries
+        ? []
+        : entries.flatMap((entry) => entry.people.map((person) => person.id)),
+    );
+    const names = new Set(entries.map((entry) => entry.name));
+    return (
+      <EntriesDesk
+        competition={target}
+        kind={competition!.entryKind}
+        entries={entries}
+        people={participants
+          .filter(
+            (person) => person.status !== "withdrawn" && !inside.has(person.id),
+          )
+          .map(({ id, name, department }) => ({ id, name, department }))}
+        teams={teams.filter((team) => team.members && !names.has(team.name))}
+        problem={drawProblem(competition!, entries.length)}
+      />
+    );
+  }
+
+  function renderDraw() {
+    const places = matches.flatMap((match) =>
+      match.stage === "knockout" && match.round === 1
+        ? match.sides.flatMap((side, index) =>
+            side.entryId && !side.from
+              ? [
+                  {
+                    entryId: side.entryId,
+                    name: side.name,
+                    matchId: match.id,
+                    version: match.version,
+                    side: index ? ("b" as const) : ("a" as const),
+                  },
+                ]
+              : [],
+          )
+        : [],
+    );
+    const extras = matches.filter((match) => match.stage === "extra");
+    const knockout = matches.some((match) => match.stage === "knockout");
+    return (
+      <div className="space-y-10">
+        {(competition!.tables.length > 0 || competition!.rounds.length > 0) && (
+          <Standings competition={competition!} />
+        )}
+        {knockout && (
+          <section>
+            <h2 className="mb-4 text-xl">Bracket</h2>
+            <Bracket competition={competition!} timezone={event.timezone} />
+          </section>
+        )}
+        {canManage &&
+          format === "knockout" &&
+          !competition!.started &&
+          places.length > 1 && (
+            <section>
+              <h2 className="mb-3 text-xl">Change the draw</h2>
+              <SwapPlayers places={places} />
+            </section>
+          )}
+        {!knockout && (
+          <section>
+            <h2 className="mb-4 text-xl">Matches</h2>
+            <MatchGrid
+              matches={bySchedule(matches)}
+              timezone={event.timezone}
+              context="round"
+              href={(match) => `/admin/matches?m=${match.id}`}
+            />
+          </section>
+        )}
+        {knockout && extras.length > 0 && (
+          <section>
+            <h2 className="mb-4 text-xl">Extra matches</h2>
+            <MatchGrid
+              matches={extras}
+              timezone={event.timezone}
+              context="round"
+              href={(match) => `/admin/matches?m=${match.id}`}
+            />
+          </section>
+        )}
+      </div>
+    );
+  }
+}
