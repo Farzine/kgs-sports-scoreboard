@@ -1,6 +1,6 @@
 import { Trophy } from "lucide-react";
 import { Emblem } from "@/components/brand/emblem";
-import { LiveBadge, LiveEdge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/ui/badge";
 import { QuickLink } from "@/components/ui/quick-link";
 import { leader, placed, steps, stillIn } from "@/lib/progress";
 import { liveMatches, sportPath } from "@/lib/select";
@@ -56,11 +56,10 @@ function EventCard({
       href={sportPath(competition)}
       data-sport={sport}
       className={cn(
-        "group striped relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card p-5 pt-6 transition-[translate,border-color] duration-200 hover:-translate-y-1 hover:border-sport",
+        "group relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card p-5 transition-[translate,border-color] duration-200 hover:-translate-y-1 hover:border-sport",
         done && "border-gold/50",
       )}
     >
-      {live && <LiveEdge />}
       <span className="flex items-center gap-3">
         <Emblem
           sport={sport}
@@ -149,7 +148,7 @@ export function Place({
   );
 }
 
-/** Every event with its champion, or how far it is. Decided ones first. */
+/** Every event with its champion, or how far it is. */
 export function EventBoard({
   competitions,
   timezone,
@@ -157,13 +156,9 @@ export function EventBoard({
   competitions: CompetitionView[];
   timezone: string;
 }) {
-  const decided = (item: CompetitionView) => item.status === "completed";
   return (
     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {[
-        ...competitions.filter(decided),
-        ...competitions.filter((item) => !decided(item)),
-      ].map((competition) => (
+      {competitions.map((competition) => (
         <li key={competition.id} className="flex">
           <EventCard competition={competition} timezone={timezone} />
         </li>

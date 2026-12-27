@@ -4,6 +4,7 @@ import * as auth from "@/server/auth";
 import { listAudit } from "@/server/audit";
 import {
   confirmResults,
+  createCompetition,
   makeDraw,
   setPublished,
   updateCompetition,
@@ -34,6 +35,8 @@ import {
 } from "@/server/participants";
 import { getRevision, getSnapshot } from "@/server/public";
 import { toId } from "@/server/records";
+import { loadCompetitions } from "@/server/views";
+import { SPORTS } from "@/sports";
 import {
   changePassword,
   createUser,
@@ -42,6 +45,7 @@ import {
 } from "@/server/users";
 import {
   admin,
+  competitionInput,
   eventInput,
   goals,
   makeUser,
@@ -281,6 +285,29 @@ describe("Permissions", () => {
 });
 
 describe("Public data", () => {
+  it("lists sports and competitions by priority, whatever was stored", async () => {
+    const eventId = await newEvent();
+    // Table tennis is the last one in the event and the last one to start.
+    for (const [sport, format, startsAt] of [
+      ["darts", "rounds", "2026-12-27T04:00"],
+      ["fifa", "knockout", "2026-12-27T05:00"],
+      ["table-tennis", "knockout", "2026-12-27T06:00"],
+    ] as const)
+      await createCompetition(admin, {
+        ...competitionInput(eventId, sport, format),
+        name: sport,
+        startsAt,
+      });
+    const loaded = await loadCompetitions(eventId, false);
+    expect(loaded.map((item) => item.sport)).toEqual([
+      "table-tennis",
+      "fifa",
+      "darts",
+    ]);
+    const event = (await listEvents(admin)).find((row) => row.id === eventId)!;
+    expect(event.sports).toEqual([...SPORTS]);
+  });
+
   it("shows only the featured event and its published competitions", async () => {
     expect(await getSnapshot()).toBeNull();
     expect(await getRevision()).toBe("none");

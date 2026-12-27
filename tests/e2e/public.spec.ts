@@ -160,7 +160,10 @@ for (const reducedMotion of ["reduce", "no-preference"] as const)
     await page.keyboard.press("Tab");
     const cut: Record<string, (string | null)[]> = {};
     for (let step = 0; step < 14; step++) {
-      // The size has to be right once it has settled, not just at first.
+      // The size has to be right once the scene has slid in and settled.
+      await scene.evaluate((element) =>
+        Promise.all(element.getAnimations().map((item) => item.finished)),
+      );
       await page.waitForTimeout(300);
       const name = (await scene.getAttribute("aria-label"))!;
       cut[name] = await scene.evaluate((element) =>

@@ -119,7 +119,7 @@ export function Rotator({
         if (event.key === "ArrowLeft") go(-1);
       }}
     >
-      <header className="striped relative isolate flex items-center gap-6 overflow-hidden bg-secondary px-[3vw] pt-[2vh] pb-[1.4vh]">
+      <header className="relative isolate flex items-center gap-6 overflow-hidden bg-secondary px-[3vw] py-[1.7vh]">
         <span
           aria-hidden
           className="absolute inset-0 -z-10 opacity-60 patterned"

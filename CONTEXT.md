@@ -32,6 +32,8 @@ Read this first. Update it at the end of every milestone.
 
 ## Good to know
 
+- The user set the priority of the sports in December 2026: table tennis, FIFA, chess, Need for Speed, darts. `SPORTS` in `src/sports/types.ts` holds it, and every list follows it. Lists by time of day stay in the order of the day.
+- Cards, sport pages, the menu and the TV display have no coloured line along the top, and there is no bar for the scroll position. The user found them tiring to look at. The bar at the bottom of the TV display, which shows when the next screen comes, stays.
 - Every competition has its own champion, shown on `/champions`. The ranking across competitions was removed at the user's request in December 2026. Old events may still hold its settings, which are ignored. `/leaderboard` redirects.
 - The time of day is shown with AM and PM. Forms use `DateTimeInput`, because the time field of a browser follows the language of the computer.
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.

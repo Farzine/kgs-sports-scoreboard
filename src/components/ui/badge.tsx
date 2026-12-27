@@ -36,16 +36,6 @@ export function LiveBadge({
   );
 }
 
-/** A light that runs along the top edge of something in play. */
-export const LiveEdge = () => (
-  <span
-    aria-hidden
-    className="absolute inset-x-0 top-0 z-1 h-[5px] overflow-hidden"
-  >
-    <span className="block h-full w-1/4 animate-scan bg-linear-to-r from-transparent via-white to-transparent opacity-0" />
-  </span>
-);
-
 const TONES = {
   neutral: "border-input text-muted-foreground",
   good: "border-primary/60 text-primary",

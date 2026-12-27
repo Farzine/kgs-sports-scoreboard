@@ -5,7 +5,7 @@ import {
   PUBLIC_STATUSES,
   type EventStatus,
 } from "@/lib/constants";
-import type { Sport } from "@/sports";
+import { inOrder, type Sport } from "@/sports";
 import { connect } from "./db";
 import { Events, type EventDoc } from "./models";
 import { loadCompetitions, type CompetitionView } from "./views";
@@ -83,7 +83,7 @@ async function load(event: EventDoc, revision: string): Promise<Snapshot> {
       timezone: event.timezone,
       venue: event.venue,
       status: event.status,
-      sports: event.sports,
+      sports: inOrder(event.sports),
       display: {
         ...event.display,
         sections: knownSections(event.display.sections),

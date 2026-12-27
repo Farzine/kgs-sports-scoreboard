@@ -43,7 +43,7 @@ export default async function CompetitionsPage() {
             <li key={item.id} className="grid min-w-0" data-sport={item.sport}>
               <Link
                 href={`/admin/competitions/${item.id}`}
-                className="striped grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 overflow-hidden rounded-lg border border-border bg-card p-4 pt-5 transition-colors hover:border-sport sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+                className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 overflow-hidden rounded-lg border border-border bg-card p-4 transition-colors hover:border-sport sm:grid-cols-[auto_minmax(0,1fr)_auto]"
               >
                 <Emblem sport={item.sport} className="size-12 sm:size-14" />
                 <span className="min-w-0">

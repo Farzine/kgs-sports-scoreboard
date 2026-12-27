@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  bySport,
   sports,
   type DuelSummary,
   type Format,
@@ -328,7 +329,10 @@ export function buildCompetition(
   };
 }
 
-/** Loads every competition of an event, or only the published ones. */
+/**
+ * Loads every competition of an event, or only the published ones: the most
+ * important sport first, then by starting time.
+ */
 export async function loadCompetitions(
   eventId: string,
   onlyPublished: boolean,
@@ -351,13 +355,15 @@ export async function loadCompetitions(
   const matchMap = byCompetition(matches);
   const peopleMap = byId(people) as Map<string, ParticipantDoc>;
   const teamMap = byId(teams);
-  return docs.map((doc) =>
-    buildCompetition(
-      doc,
-      entryMap.get(String(doc._id)) ?? [],
-      matchMap.get(String(doc._id)) ?? [],
-      peopleMap,
-      teamMap,
-    ),
-  );
+  return docs
+    .sort(bySport)
+    .map((doc) =>
+      buildCompetition(
+        doc,
+        entryMap.get(String(doc._id)) ?? [],
+        matchMap.get(String(doc._id)) ?? [],
+        peopleMap,
+        teamMap,
+      ),
+    );
 }

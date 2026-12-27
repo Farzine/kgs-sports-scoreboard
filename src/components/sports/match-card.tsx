@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { Emblem } from "@/components/brand/emblem";
-import { LiveBadge, LiveEdge } from "@/components/ui/badge";
+import { LiveBadge } from "@/components/ui/badge";
 import { QuickLink } from "@/components/ui/quick-link";
 import { formatClock } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
@@ -167,9 +167,8 @@ export function MatchCard({
       href={href}
       data-sport={match.sport}
       data-status={match.status}
-      className="group striped relative flex flex-col overflow-hidden rounded-lg border border-border bg-card p-4 pt-5 transition-[translate,border-color] duration-200 hover:-translate-y-0.5 hover:border-sport"
+      className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card p-4 transition-[translate,border-color] duration-200 hover:-translate-y-0.5 hover:border-sport"
     >
-      {match.status === "live" && <LiveEdge />}
       <div className="mb-2 flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2.5 text-sm">
           {context === "competition" && (

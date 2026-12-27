@@ -110,9 +110,6 @@ export function Header({ sports, live }: Props) {
             </Link>
           )}
         </div>
-        <div aria-hidden className="h-1 bg-border">
-          <div className="h-full scroll-bar" />
-        </div>
       </header>
 
       <nav

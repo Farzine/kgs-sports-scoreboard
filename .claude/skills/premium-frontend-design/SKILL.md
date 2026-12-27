@@ -15,7 +15,7 @@ The company mark is a kite made of two diamonds, and its site is built around cu
 
 - **Scores lead.** On any card the score is the largest thing. Names come second, everything else is quiet.
 - **One loud element per screen.** On the home page it is the kite or the featured live match.
-- **Colour has a job.** The live sign is a filled plate that nothing else resembles. Gold marks champions. Inside a sport its own colours mark everything else: `striped` for cards, `patterned` for large areas. Lime belongs to pages about the whole event.
+- **Colour has a job.** The live sign is a filled plate that nothing else resembles. Gold marks champions. Inside a sport its own colours mark everything else: `patterned` for large areas. Nothing has a coloured line along the top: it tires the eyes. Lime belongs to pages about the whole event.
 - **Made for a first visit.** Say who won, or who is in front, before anything else. Show a state with a shape or a picture before explaining it in words.
 - **Depth is tonal.** Panels step up in lightness. No glow, no blur panels, no drop shadows on flat cards.
 - **Copy** is plain and in sentence case. Name what a button does.

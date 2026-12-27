@@ -19,7 +19,7 @@ export function ChampionCard({
     <QuickLink
       href={sportPath(competition)}
       data-sport={sport}
-      className="group striped relative isolate grid content-between gap-6 overflow-hidden rounded-lg border border-gold/50 p-5 pt-7 transition-[translate,border-color] duration-200 patterned hover:-translate-y-1 hover:border-gold sm:p-7 sm:pt-9"
+      className="group relative isolate grid content-between gap-6 overflow-hidden rounded-lg border border-gold/50 p-5 transition-[translate,border-color] duration-200 patterned hover:-translate-y-1 hover:border-gold sm:p-7"
     >
       <Emblem
         sport={sport}
@@ -69,7 +69,7 @@ export function OpenEvent({ competition }: { competition: CompetitionView }) {
     <QuickLink
       href={sportPath(competition)}
       data-sport={sport}
-      className="group striped relative flex items-center gap-4 overflow-hidden rounded-lg border border-border bg-card p-4 pt-5 transition-colors hover:border-sport"
+      className="group relative flex items-center gap-4 overflow-hidden rounded-lg border border-border bg-card p-4 transition-colors hover:border-sport"
     >
       <Emblem
         sport={sport}
