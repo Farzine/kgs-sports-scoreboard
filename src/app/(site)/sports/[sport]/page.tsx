@@ -69,7 +69,7 @@ export default async function SportPage({ params, searchParams }: Props) {
   return (
     <PageMotion>
       <div data-sport={sport} data-page-sport={sport}>
-        <section className="striped relative isolate overflow-clip border-b border-border bg-card">
+        <section className="relative isolate overflow-clip border-b border-border bg-card">
           <span aria-hidden className="absolute inset-0 -z-10 patterned" />
           <div className="page grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-x-6 py-6 sm:grid-cols-[minmax(0,1fr)_9rem] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:py-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
             <div className="space-y-3 md:self-end">

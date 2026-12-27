@@ -26,7 +26,7 @@ export function SportTile({
       onClick={onClick}
       data-sport={sport}
       className={cn(
-        "group striped relative isolate flex h-40 w-full flex-col justify-end overflow-hidden rounded-lg border border-border bg-card p-4 transition-[translate,border-color] duration-300 hover:-translate-y-1 hover:border-sport",
+        "group relative isolate flex h-40 w-full flex-col justify-end overflow-hidden rounded-lg border border-border bg-card p-4 transition-[translate,border-color] duration-300 hover:-translate-y-1 hover:border-sport",
         className,
       )}
     >

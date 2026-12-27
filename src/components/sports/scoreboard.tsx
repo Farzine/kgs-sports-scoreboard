@@ -1,7 +1,6 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { Emblem } from "@/components/brand/emblem";
-import { LiveEdge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { MatchView } from "@/server/views";
 import type { Side } from "@/sports";
@@ -87,14 +86,13 @@ export function Scoreboard({
     <article
       data-sport={match.sport}
       data-status={match.status}
-      className="group @container striped relative isolate overflow-hidden rounded-lg border border-border bg-card transition-colors has-[a:hover]:border-sport"
+      className="group @container relative isolate overflow-hidden rounded-lg border border-border bg-card transition-colors has-[a:hover]:border-sport"
     >
       <span
         aria-hidden
         className="absolute inset-0 -z-10 opacity-35 patterned"
       />
-      {match.status === "live" && <LiveEdge />}
-      <header className="flex items-center justify-between gap-4 border-b border-border bg-card/70 px-4 pt-4 pb-3 sm:px-6">
+      <header className="flex items-center justify-between gap-4 border-b border-border bg-card/70 px-4 py-3 sm:px-6">
         <span className="flex min-w-0 items-center gap-3">
           <Emblem sport={match.sport} className="size-9" />
           <span className="leading-snug">

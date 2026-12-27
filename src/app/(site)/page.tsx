@@ -20,7 +20,7 @@ import { formatDay } from "@/lib/time";
 import { cn, plural } from "@/lib/utils";
 import { getSnapshot } from "@/server/public";
 import type { MatchView } from "@/server/views";
-import { sports } from "@/sports";
+import { bySport, sports } from "@/sports";
 
 const weight = (match: MatchView) =>
   (match.stage === "knockout" ? 10 : 0) + match.round;
@@ -42,10 +42,10 @@ export default async function Home() {
   const { event, competitions } = snapshot;
   const matches = allMatches(competitions);
   const live = liveMatches(matches);
-  // The match closest to a final gets the big board.
+  // The most important sport gets the big board, with its match closest to a final.
   const star = live
     .filter((match) => match.sides.length)
-    .toSorted((x, y) => weight(y) - weight(x))[0];
+    .toSorted((x, y) => bySport(x, y) || weight(y) - weight(x))[0];
   const next = nextMatches(matches).slice(0, 3);
   const recent = recentMatches(matches).slice(0, 3);
   const finished = competitions.filter(

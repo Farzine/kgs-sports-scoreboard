@@ -107,7 +107,7 @@ Every sport wears the colours of the real thing:
 | Darts          | Black and cream beds, red and green rings                                   |
 | Table tennis   | The red and the black side of a bat, the white ball. Its live sign is white |
 
-Four tokens describe a sport: `--sport` for text and buttons, `--tone` for surfaces, `--stripe` for the band on top of cards, `--pattern` for large areas. `data-sport` on an element colours everything inside it. `data-page-sport` colours the whole page, header and footer included. Components use `primary`, `card` and `border` as usual and need to know nothing about it.
+Four tokens describe a sport: `--sport` for text and buttons, `--tone` for surfaces, `--stripe` for the bar at the bottom of the TV display, `--pattern` for large areas. `data-sport` on an element colours everything inside it. `data-page-sport` colours the whole page, header and footer included. Components use `primary`, `card` and `border` as usual and need to know nothing about it.
 
 Phones and tablets have the main links in a bar at the bottom of the screen. The admin area has a bar on phones, a rail from 768 px and a full menu from 1280 px.
 

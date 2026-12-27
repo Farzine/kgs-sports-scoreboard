@@ -1,13 +1,22 @@
 import type { z } from "zod";
 
+/** In order of priority. Every list of sports or competitions follows it. */
 export const SPORTS = [
+  "table-tennis",
   "fifa",
   "chess",
   "nfs",
   "darts",
-  "table-tennis",
 ] as const;
 export type Sport = (typeof SPORTS)[number];
+
+/** Sorts anything that belongs to a sport by the priority of its sport. */
+export const bySport = (x: { sport: Sport }, y: { sport: Sport }) =>
+  SPORTS.indexOf(x.sport) - SPORTS.indexOf(y.sport);
+
+/** An event keeps its sports in the order in which they were ticked. */
+export const inOrder = (chosen: readonly Sport[]) =>
+  SPORTS.filter((sport) => chosen.includes(sport));
 
 export const FORMATS = [
   "groups_knockout",

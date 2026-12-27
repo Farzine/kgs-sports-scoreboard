@@ -7,6 +7,7 @@ import {
   PUBLIC_STATUSES,
 } from "@/lib/constants";
 import { eventFields } from "@/lib/schemas";
+import { inOrder } from "@/sports";
 import { recordAudit } from "./audit";
 import type { CurrentUser } from "./auth";
 import { connect, inTransaction } from "./db";
@@ -51,7 +52,7 @@ const toRow = ({ _id, ...event }: EventDoc): EventRow => ({
   venue: event.venue,
   status: event.status,
   featured: event.featured,
-  sports: event.sports,
+  sports: inOrder(event.sports),
   display: {
     ...event.display,
     sections: knownSections(event.display.sections),
