@@ -28,6 +28,7 @@ Read this first. Update it at the end of every milestone.
 - `src/lib/progress.ts` says how far a competition is, who leads and who won. The event cards, the step path and the podium use it.
 - `src/components/brand/three`: one moving 3D object per sport and the kite, run by `worker.ts` away from the page. `src/lib/physics.ts` holds their physics. Their pictures are in `src/assets/sports`. `flyer.ts` is the person with the kite, `football-skin.ts` the print of the 2026 match ball.
 - `src/server/live.ts` hears about new scores from MongoDB. `/api/live/stream` passes them on to open pages, `/api/live` is the safety net.
+- `src/server/correct-csv.ts` has an AI model at OpenRouter tidy a CSV file. It only proposes: `import-form.tsx` shows the changes, and `importParticipants()` saves after a person agrees. The model is the constant `MODEL`.
 - `tests/integration` runs the services against a real replica set. `tests/e2e` runs the production build with demo data.
 
 ## Good to know
@@ -36,6 +37,7 @@ Read this first. Update it at the end of every milestone.
 - Cards, sport pages, the menu and the TV display have no coloured line along the top, and there is no bar for the scroll position. The user found them tiring to look at. The bar at the bottom of the TV display, which shows when the next screen comes, stays.
 - Every competition has its own champion, shown on `/champions`. The ranking across competitions was removed at the user's request in December 2026. Old events may still hold its settings, which are ignored. `/leaderboard` redirects.
 - The time of day is shown with AM and PM. Forms use `DateTimeInput`, because the time field of a browser follows the language of the computer.
+- The key for OpenRouter is called `OPENROUTE_API_KEY`, without an R at the end of the first word. The user chose the name. Without it the import works as before and says that the AI is off.
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
 - Work happens on the branch `kite-championship`. Milestones 9 and 10 are on `ui-issues`, milestone 11 on `version-3`. `main` still holds only the first commit. Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
@@ -48,6 +50,7 @@ Read this first. Update it at the end of every milestone.
 
 - Merging `kite-championship` into `main` and deploying are up to the user.
 - On 22 December 2026 a test run of `admin:create` added a super admin `setup-check@example.com` to the remote database that `.env.local` pointed to at that time. Its password is lost, so nobody can sign in with it. It should be removed when the user agrees.
+- The AI correction of CSV files has not been tried with the real service yet, only with made-up answers. Only the user has the key.
 - An address without a database name puts the data in a database called `test`. The user was told and may have fixed it since.
 - Not tested on Vercel. On a laptop, with a database 45 ms away, 200 connected spectators all had a new score within 1.3 seconds of the tap, and one spectator after about 1.1 seconds.
 - The colours of FIFA and Need for Speed are our choice from their public artwork. Neither publishes a list of colour codes.

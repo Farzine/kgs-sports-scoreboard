@@ -18,6 +18,7 @@ The first browser run needs `npx playwright install chromium-headless-shell`.
 ## Good to know
 
 - No test uses `.env.local`. Integration and browser tests start their own MongoDB in memory and set the address themselves.
+- No test calls OpenRouter. The integration tests replace `fetch`, and the browser tests get their answer from `tests/e2e/fake-openrouter.mjs`.
 - `tests/e2e/server.ts` fills that database with the demo event and four accounts. Their password is made up for every run.
 - Browser tests run one after another because they share one event. Tests that change a result create their own competition where they can.
 - `tests/e2e/visual.spec.ts` saves pictures of the main pages in `test-results/visual`. It checks layout and accessibility problems that a program can find. Look at the pictures yourself after a design change.

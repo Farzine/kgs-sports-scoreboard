@@ -70,6 +70,15 @@ export const DISPLAY_SECTION_LABELS: Record<DisplaySection, string> = {
   winners: "Winner announcements",
 };
 
+/** The columns of a CSV file with participants. */
+export const PARTICIPANT_COLUMNS = [
+  "name",
+  "department",
+  "email",
+  "team",
+  "status",
+] as const;
+
 export const PARTICIPANT_STATUS_LABELS = {
   registered: "Registered",
   confirmed: "Confirmed",

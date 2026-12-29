@@ -19,11 +19,15 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
 2. **Participants.** Add people one by one or import a CSV file. The first line names the columns: `name` is required, `department`, `email`, `team` and `status` are optional.
 
    ```csv
-   name,department,email,team
-   Example Person,Design,person@example.com,Red kites
+   name,department,email,team,status
+   Example Person,Design,person@example.com,Red kites,confirmed
    ```
 
-   People who are already registered are skipped, and you see why.
+   The status is registered, confirmed or withdrawn. Empty means registered. People who are already registered are skipped, and you see why. The import window shows this format too and has an example to download.
+
+   If the file looks different, choose **Correct with AI**. An AI model finds the columns and repairs names, email addresses, departments, teams and registrations. You then see every person with the line from your file, the changed ones first, and the lines that were left out. Nothing is saved until you choose **Add**. The AI can be wrong, so compare them, and check that departments and teams are not mixed up. It takes up to 200 lines at a time.
+
+   For this the file, with its names and email addresses, is sent to OpenRouter. The app asks OpenRouter to use only providers that do not collect the data. Choose **Import as it is** if the list must not leave the company. The button needs an OpenRouter key on the server, see [Deployment](DEPLOYMENT.md).
 
 3. **Competitions.** Create one for every tournament. Choose the sport, the format and the scoring. [Scoring rules](SPORTS_SCORING_RULES.md) explains each setting.
 4. Add the entries, put them in order of strength if you want a seeded draw, then **make the draw**. Entries are fixed after that.

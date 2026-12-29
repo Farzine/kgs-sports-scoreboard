@@ -43,6 +43,7 @@ These things are not in the repository:
 | What           | How to get it                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------------- |
 | `.env.local`   | Only needed to work on Atlas. Create it from `.env.example` and get the address from Atlas          |
+| OpenRouter key | Optional, for the AI correction of CSV files. Set `OPENROUTE_API_KEY` in `.env.local`               |
 | Local database | `npm run seed:demo` and `npm run admin:create` make a new one. Data in Atlas is the same everywhere |
 | `old_version/` | Only a reference. Copy the folder by hand if you want it                                            |
 

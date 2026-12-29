@@ -4,11 +4,14 @@ import { PageTitle } from "@/components/admin/page-title";
 import { ParticipantDesk } from "@/components/admin/participant-desk";
 import { PARTICIPANT_STATUS_LABELS } from "@/lib/constants";
 import { plural } from "@/lib/utils";
+import { canCorrectCsv } from "@/server/correct-csv";
 import { listParticipants } from "@/server/participants";
 import { can } from "@/server/permissions";
 import { requireWorkspace } from "@/server/session";
 
 export const metadata: Metadata = { title: "Participants" };
+/** Seconds. The AI that corrects a CSV file can take up to two minutes. */
+export const maxDuration = 150;
 
 export default async function ParticipantsPage({
   searchParams,
@@ -81,6 +84,7 @@ export default async function ParticipantsPage({
         teams={teams}
         departments={departments}
         canManage={can(user, "manage", { eventId: event.id })}
+        canCorrect={canCorrectCsv()}
         adding={query.add === "1"}
       />
     </>

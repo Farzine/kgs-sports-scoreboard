@@ -87,6 +87,27 @@ for (const [device, viewport] of Object.entries({
     expect.soft(await inspect(page), "score entry").toEqual([]);
     await page.screenshot({ path: `${FOLDER}/score-entry-${device}.png` });
 
+    await page.goto("/admin/participants");
+    await page.getByRole("button", { name: "Import CSV" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("CSV file").setInputFiles({
+      name: "messy.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Full Name;Dept;Mail\nSHIRIN messy;q.a;shirin@example,com\nTidy Person;Web;\n",
+      ),
+    });
+    expect.soft(await inspect(page), "import").toEqual([]);
+    await page.screenshot({ path: `${FOLDER}/import-${device}.png` });
+    await dialog.getByRole("button", { name: "How the AI" }).click();
+    await expect(page.getByRole("tooltip")).toBeVisible();
+    await page.screenshot({ path: `${FOLDER}/import-info-${device}.png` });
+    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "Correct with AI" }).click();
+    await expect(dialog.getByText("2 people found")).toBeVisible();
+    expect.soft(await inspect(page), "import review").toEqual([]);
+    await page.screenshot({ path: `${FOLDER}/import-review-${device}.png` });
+
     await page.goto("/sports/table-tennis?competition=table-tennis-singles");
     await page
       .getByRole("main")

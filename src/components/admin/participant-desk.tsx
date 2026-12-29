@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, Upload, UserPlus, Users } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -10,7 +10,6 @@ import {
   createTeamAction,
   deleteParticipantAction,
   deleteTeamAction,
-  importParticipantsAction,
   renameTeamAction,
   updateParticipantAction,
 } from "@/app/admin/actions";
@@ -23,6 +22,7 @@ import { PARTICIPANT_STATUS_LABELS } from "@/lib/constants";
 import { participantFields } from "@/lib/schemas";
 import { plural } from "@/lib/utils";
 import type { ParticipantRow, TeamRow } from "@/server/participants";
+import { ImportForm } from "./import-form";
 import { useRun } from "./run";
 
 const schema = z.object(participantFields);
@@ -44,6 +44,7 @@ export function ParticipantDesk({
   teams,
   departments,
   canManage,
+  canCorrect,
   adding,
 }: {
   eventId: string;
@@ -52,6 +53,8 @@ export function ParticipantDesk({
   teams: TeamRow[];
   departments: string[];
   canManage: boolean;
+  /** AI correction of CSV files is set up. */
+  canCorrect: boolean;
   adding: boolean;
 }) {
   const [open, setOpen] = useState<Open>(
@@ -158,10 +161,11 @@ export function ParticipantDesk({
       <Dialog
         open={open?.kind === "import"}
         onOpenChange={close}
+        wide
         title="Import participants"
-        description="The first line names the columns. Only name is required. The others are department, email, team and status. People who are already registered are skipped."
+        description="One line for each person. People who are already registered are skipped."
       >
-        <ImportForm eventId={eventId} />
+        <ImportForm eventId={eventId} canCorrect={canCorrect} />
       </Dialog>
       <Dialog
         open={open?.kind === "teams"}
@@ -328,60 +332,6 @@ function PersonForm({
           {person ? "Save changes" : "Add participant"}
         </Button>
       </div>
-    </form>
-  );
-}
-
-function ImportForm({ eventId }: { eventId: string }) {
-  const { run, pending } = useRun();
-  const file = useRef<HTMLInputElement>(null);
-  const [outcome, setOutcome] = useState<{
-    added: number;
-    skipped: string[];
-  } | null>(null);
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const text = await file.current?.files?.[0]?.text();
-        if (!text) return;
-        const result = await run(() =>
-          importParticipantsAction({ eventId, text }),
-        );
-        if (result?.ok) setOutcome(result.data);
-      }}
-    >
-      <Field label="CSV file">
-        {(props) => (
-          <Input
-            {...props}
-            ref={file}
-            type="file"
-            accept=".csv,text/csv"
-            required
-            className="h-auto py-2 file:mr-3 file:h-8 file:rounded-sm file:bg-secondary file:px-3 file:text-sm file:font-semibold"
-          />
-        )}
-      </Field>
-      {outcome && (
-        <div role="status" className="text-sm">
-          <p className="font-semibold">
-            {plural(outcome.added, "person", "people")} added
-            {outcome.skipped.length > 0 &&
-              `, ${plural(outcome.skipped.length, "line")} skipped`}
-            .
-          </p>
-          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-muted-foreground">
-            {outcome.skipped.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <Button type="submit" pending={pending} className="w-full">
-        Import
-      </Button>
     </form>
   );
 }
