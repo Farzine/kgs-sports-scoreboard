@@ -85,6 +85,7 @@ A place matters when it is one of those that go through, because the bracket dep
 
 ### Who goes to the next round
 
+- **The best of each group** (Need for Speed only): see below.
 - **A share of the round:** rounded up. 50% of 15 players is 8.
 - **A fixed number:** that many go through. When that many or fewer are left, they play the final.
 - **Size of the final:** once this many or fewer players are left, that round decides the winner.
@@ -95,6 +96,25 @@ A place matters when it is one of those that go through, because the bracket dep
 - A round can only be closed when everyone has a score or is marked absent.
 
 The same rules apply to ranked rounds in Need for Speed.
+
+### Groups and a final in Need for Speed
+
+This is how a new Need for Speed competition starts. The numbers can be changed in its settings until the draw:
+
+| Round | Groups | In each group | Go through |
+| ----- | ------ | ------------- | ---------- |
+| 1     | 6      | up to 4       | 12         |
+| 2     | 4      | 3             | 8          |
+| 3     | 2      | 4             | 4          |
+| Final | 1      | 4             |            |
+
+- An organiser puts the drivers into the groups of round 1. Each group needs at least two.
+- Only the own group counts. The best two of each go through, also when another group was faster.
+- The next round begins when every group of the round is closed. Winners are spread over the new groups first, then the runners-up, so that all groups are about equal and two from the same group do not meet again at once.
+- An organiser can change the groups of a round until somebody in it has a result.
+- When drivers are level on the last place that goes through, an organiser decides. The setting **Level on the last place** can let them all through instead.
+- A driver without a valid time never goes through. When so many are out that a round would send everyone on, it gets fewer groups. When fewer than two would go on, the round decides the winner.
+- Drivers who go out in the same round share a place when they had the same position in their groups. With 24 drivers, those who came third in round 1 share place 13.
 
 ### Head to head
 

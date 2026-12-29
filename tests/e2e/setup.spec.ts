@@ -281,6 +281,95 @@ test("arranges groups by drag and drop and by keyboard", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("fills the groups of a race by hand and swaps between full ones", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page
+    .getByRole("button", { name: "Need for Speed", exact: true })
+    .click();
+  await page.getByLabel("Name", { exact: true }).fill("Night race");
+  await expect(page.getByLabel("Who goes to the next round")).toHaveValue(
+    "groups",
+  );
+  await expect(page.getByText("groups of 3, 8 go through")).toBeVisible();
+  await expect(page.getByText("4 players", { exact: true })).toBeVisible();
+  await page.locator("main form").screenshot({
+    path: "test-results/visual/race-settings.png",
+  });
+  // A smaller one: two groups of two or three, then the final.
+  await page.getByRole("button", { name: "Remove round 3" }).click();
+  await page.getByRole("button", { name: "Remove round 2" }).click();
+  await page.getByLabel("Round 1", { exact: true }).fill("2");
+  await page.getByLabel("Most players in a group").fill("3");
+  await page.getByRole("button", { name: "Create competition" }).click();
+
+  const group = (name: string) =>
+    page.getByRole("region", { name: `Group ${name}`, exact: true });
+  const names = (name: string) =>
+    group(name).locator("[data-entry] > span:nth-child(2)");
+  const dialog = page.getByRole("dialog");
+  const draw = page.getByRole("button", { name: "Draw with these groups" });
+  for (const [name, players] of Object.entries({
+    A: ["Anika Sultana", "Arif Chowdhury", "Dipto Roy"],
+    B: ["Fahim Shahriar", "Farhana Mitu", "Imtiaz Alam"],
+  })) {
+    await expect(draw).toBeDisabled();
+    await page
+      .getByRole("button", { name: `Add players to group ${name}` })
+      .click();
+    for (const player of players)
+      await dialog.getByRole("checkbox", { name: player }).check();
+    // The group is full now.
+    await expect(
+      dialog.getByRole("checkbox", { name: "Joy Barua" }),
+    ).toBeDisabled();
+    if (name === "B")
+      await expect(
+        dialog.getByRole("checkbox", { name: "Dipto Roy" }),
+      ).toBeHidden();
+    await page.screenshot({ path: "test-results/visual/race-add.png" });
+    await dialog.getByRole("button", { name: "Add 3 players" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(names(name)).toHaveText(players);
+  }
+  await expect(
+    page.getByRole("button", { name: /^Add players to/ }),
+  ).toHaveCount(0);
+
+  // Dropped on Farhana, Anika takes that place and Farhana comes back.
+  const from = (await page
+    .getByRole("button", { name: "Move Anika Sultana", exact: true })
+    .boundingBox())!;
+  const to = (await group("B").getByRole("listitem").nth(1).boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + to.height - 8, { steps: 8 });
+  await page.screenshot({ path: "test-results/visual/race-swap.png" });
+  await page.mouse.up();
+  await expect(names("B")).toHaveText([
+    "Fahim Shahriar",
+    "Anika Sultana",
+    "Imtiaz Alam",
+  ]);
+  await expect(names("A")).toHaveText([
+    "Farhana Mitu",
+    "Arif Chowdhury",
+    "Dipto Roy",
+  ]);
+  await page.waitForLoadState("networkidle");
+  await confirm(page, draw, "Make the draw");
+  await expect(
+    page.getByRole("heading", { name: "Round 1 groups" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Move Anika Sultana", exact: true })
+    .press("ArrowLeft");
+  await expect(names("A").nth(1)).toHaveText("Anika Sultana");
+  await expect(names("B").nth(1)).toHaveText("Arif Chowdhury");
+});
+
 test("drags a player by touch to a group below the screen", async ({
   page,
 }) => {

@@ -8,17 +8,19 @@ import {
   drawProblem,
   groupOrder,
   groupSlots,
+  nextGroups,
   roundRobin,
   seedSlots,
   suggestedGroups,
 } from "./draw";
-import { computeRound, cutSize } from "./field";
-import { knockoutRounds, matchLabel } from "./labels";
+import { computeRound, cutSize, groupTables } from "./field";
+import { knockoutRounds, matchLabel, roundLabel } from "./labels";
 import { computePlacements } from "./placements";
 import { reconcile, settledTies } from "./reconcile";
 import { computeStandings, openTies } from "./standings";
 import {
   defaultStructure,
+  structureSchema,
   winnerOf,
   type CompetitionData,
   type EntryData,
@@ -874,6 +876,273 @@ it.each([
     expect(suggestedGroups(count, through)).toBe(groups);
   },
 );
+
+describe("Groups and a final", () => {
+  const cut = {
+    mode: "groups" as const,
+    groups: [6, 4, 2],
+    size: 4,
+    through: 2,
+  };
+  const racing = (structure: Partial<Structure> = {}) =>
+    competition("nfs", "rounds", { cut, cutTies: "decider", ...structure });
+  const run = { penaltyMs: 0, bestLapMs: null, vehicle: "" };
+  const number = (id: string) => Number(id.slice(1));
+  /** The lower number is faster, unless a time is given. Null is a DNF. */
+  function race(
+    t: Tournament,
+    key: string,
+    times: Record<string, number | null> = {},
+  ) {
+    const match = t.get(key);
+    for (const slot of match.field) {
+      const time = times[slot.entryId];
+      slot.data =
+        time === null
+          ? { ...run, status: "dnf", timeMs: null }
+          : {
+              ...run,
+              status: "finished",
+              timeMs: time ?? 60_000 + number(slot.entryId),
+            };
+      slot.version++;
+    }
+    match.status = "completed";
+    match.result = { type: "played", outcome: null };
+    return t.settle();
+  }
+  const of = (t: Tournament, round: number) =>
+    t.matches.filter((match) => match.round === round);
+  const raceRound = (t: Tournament, round: number) =>
+    of(t, round).forEach((match) => race(t, match.key));
+  const drivers = (t: Tournament, round: number) =>
+    of(t, round).map((match) => match.field.map((slot) => slot.entryId));
+
+  it("goes from 24 drivers in six groups to a final of four", () => {
+    const t = new Tournament(racing(), 24);
+    expect(drivers(t, 1).map((group) => group.length)).toEqual(
+      Array(6).fill(4),
+    );
+    // Nobody moves on before every group is closed.
+    race(t, "RD-R1-H1-T1");
+    expect(of(t, 2)).toEqual([]);
+    of(t, 1)
+      .slice(1)
+      .forEach((match) => race(t, match.key));
+
+    for (const [round, sizes] of [
+      [2, [3, 3, 3, 3]],
+      [3, [4, 4]],
+      [4, [4]],
+    ] as const) {
+      const before = drivers(t, round - 1);
+      const now = drivers(t, round);
+      expect(now.map((group) => group.length)).toEqual(sizes);
+      // The two best of every group are in, and nobody else.
+      expect(now.flat().toSorted()).toEqual(
+        before
+          .flatMap((group) =>
+            group.toSorted((x, y) => number(x) - number(y)).slice(0, 2),
+          )
+          .toSorted(),
+      );
+      if (round < 4)
+        // Two from the same group do not meet again at once.
+        for (const group of now)
+          for (const old of before)
+            expect(group.filter((id) => old.includes(id)).length).toBeLessThan(
+              2,
+            );
+      expect(t.placements().complete).toBe(false);
+      raceRound(t, round);
+    }
+    expect(of(t, 5)).toEqual([]);
+    expect(roundLabel(of(t, 4)[0]!, t.config.structure)).toBe("Final");
+
+    const { complete, placements } = t.placements();
+    expect(complete).toBe(true);
+    expect(placements).toHaveLength(24);
+    expect(placements.map((row) => row.place)).toEqual([
+      ...[1, 2, 3, 4],
+      ...[5, 5, 7, 7],
+      ...[9, 9, 9, 9],
+      ...Array(6).fill(13),
+      ...Array(6).fill(19),
+    ]);
+  });
+
+  it("ranks and cuts inside each group, however slow it is", () => {
+    const t = new Tournament(racing(), 24);
+    const slow = Object.fromEntries(
+      drivers(t, 1)[2]!.map((id, index) => [id, 200_000 + index]),
+    );
+    race(t, "RD-R1-H3-T1", slow);
+    const tables = groupTables(computeRound(t.config, 1, t.matches));
+    expect(tables.map(({ group }) => group).join("")).toBe("ABCDEF");
+    expect(tables[2]).toMatchObject({ complete: true, cut: 2, final: false });
+    expect(tables[2]!.rows.map((row) => [row.rank, row.qualified])).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+      [4, false],
+    ]);
+    // The others are still driving.
+    expect(tables[0]).toMatchObject({ complete: false });
+    expect(tables[0]!.rows.every((row) => row.qualified === null)).toBe(true);
+  });
+
+  it("asks who goes through when second place is level", () => {
+    const t = new Tournament(racing(), 24);
+    const [a, b, c, d] = drivers(t, 1)[1]!;
+    race(t, "RD-R1-H2-T1", {
+      [a!]: 60_000,
+      [b!]: 61_000,
+      [c!]: 61_000,
+      [d!]: 62_000,
+    });
+    for (const match of of(t, 1)) if (match.group !== "B") race(t, match.key);
+    expect(t.last.ties).toEqual([
+      { key: "round:1", label: "Group B, round 1", entryIds: [b, c] },
+    ]);
+    expect(of(t, 2)).toEqual([]);
+    t.config.tieDecisions["round:1"] = [[c!, b!]];
+    t.settle();
+    expect(drivers(t, 2).flat()).toContain(c);
+    expect(drivers(t, 2).flat()).not.toContain(b);
+    expect(drivers(t, 2).flat()).toHaveLength(12);
+  });
+
+  it("keeps groups an organiser changed, until other people qualify", () => {
+    const t = new Tournament(racing(), 24);
+    raceRound(t, 1);
+    const [one, two] = of(t, 2);
+    [one!.field[0], two!.field[0]] = [two!.field[0]!, one!.field[0]!];
+    const changed = drivers(t, 2);
+    t.settle();
+    expect(drivers(t, 2)).toEqual(changed);
+
+    race(t, "RD-R2-H1-T1");
+    // The two who go through swap places: nothing is lost.
+    const [first, second, third] = drivers(t, 1)[0]!.toSorted(
+      (x, y) => number(x) - number(y),
+    );
+    race(t, "RD-R1-H1-T1", { [first!]: 60_005, [second!]: 60_000 });
+    expect(drivers(t, 2)).toEqual(changed);
+    // Someone else goes through: round 2 starts again.
+    expect(race(t, "RD-R1-H1-T1", { [third!]: 1000 }).discards).toEqual([
+      "RD-R2-H1-T1",
+    ]);
+    expect(drivers(t, 2).flat()).toContain(third);
+  });
+
+  it("uses fewer groups when too few are left, and still ends", () => {
+    const t = new Tournament(racing(), 24);
+    // Only the first two groups have anyone with a time.
+    for (const [index, match] of of(t, 1).entries())
+      race(
+        t,
+        match.key,
+        index < 2
+          ? {}
+          : Object.fromEntries(match.field.map((slot) => [slot.entryId, null])),
+      );
+    expect(drivers(t, 2).map((group) => group.length)).toEqual([4]);
+    raceRound(t, 2);
+    expect(t.placements().complete).toBe(true);
+
+    // With one time in the whole round, that driver has won.
+    const alone = new Tournament(racing(), 24);
+    for (const match of of(alone, 1))
+      race(
+        alone,
+        match.key,
+        Object.fromEntries(
+          match.field.map((slot) => [
+            slot.entryId,
+            slot.entryId === "p7" ? 60_000 : null,
+          ]),
+        ),
+      );
+    expect(of(alone, 2)).toEqual([]);
+    expect(computeRound(alone.config, 1, alone.matches)).toMatchObject({
+      final: true,
+      rows: expect.arrayContaining([
+        expect.objectContaining({ entryId: "p7", rank: 1, group: null }),
+      ]),
+    });
+  });
+
+  it.each([
+    [12, 2, 4],
+    [11, 2, 4],
+    [9, 2, 4],
+    [8, 2, 2],
+    [5, 2, 1],
+    [8, 3, 2],
+    [5, 3, 2],
+    [4, 3, 1],
+    [2, 3, 1],
+    [4, 4, 1],
+  ])("puts %i drivers of round %i in %i groups", (count, round, groups) => {
+    const rows = people(count).map(({ id }, index) => ({
+      entryId: id,
+      group: "ABCDEF"[index % 6]!,
+      rank: Math.floor(index / 6) + 1,
+    }));
+    const next = nextGroups(cut, round, rows);
+    expect(next).toHaveLength(groups);
+    expect(next.flat().toSorted()).toEqual(
+      people(count)
+        .map((p) => p.id)
+        .toSorted(),
+    );
+    const sizes = next.map((group) => group.length);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThan(2);
+  });
+
+  it("repeats every group for each run", () => {
+    const t = new Tournament(racing({ runs: 2 }), 24);
+    expect(t.matches).toHaveLength(12);
+    of(t, 1)
+      .slice(0, 6)
+      .forEach((match) => race(t, match.key));
+    expect(of(t, 2)).toEqual([]);
+    of(t, 1)
+      .slice(6)
+      .forEach((match) => race(t, match.key));
+    expect(of(t, 2)).toHaveLength(8);
+    expect(
+      t.matches.map((match) => roundLabel(match, t.config.structure)),
+    ).toContain("Group B, round 1, run 2");
+  });
+
+  it("explains which groups cannot be drawn", () => {
+    const problem = (count: number, groups: (string | null)[] = []) =>
+      drawProblem(
+        racing(),
+        people(count).map((entry, i) => ({
+          ...entry,
+          group: groups[i] ?? null,
+        })),
+      );
+    expect(problem(24)).toBeNull();
+    expect(problem(12)).toBeNull();
+    expect(problem(25)).toMatch(/too many for 6 groups of 4/);
+    expect(problem(11)).toMatch(/Group [A-F] needs at least two/);
+    expect(problem(14, Array(5).fill("A"))).toMatch(/Group A has 5 players/);
+  });
+
+  it("refuses rounds that cannot be filled", () => {
+    const check = (more: object) =>
+      structureSchema.shape.cut.safeParse({ ...cut, ...more }).success;
+    expect(check({})).toBe(true);
+    expect(check({ groups: [6, 5] })).toBe(false);
+    expect(check({ groups: [6, 4, 3] })).toBe(false);
+    expect(check({ groups: [6, 4, 2], through: 1 })).toBe(false);
+    expect(check({ size: 2 })).toBe(false);
+    expect(check({ groups: [] })).toBe(false);
+  });
+});
 
 describe("Arranged groups", () => {
   const entries = (...groups: (string | null)[]) =>

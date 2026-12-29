@@ -267,6 +267,7 @@ export const nfs: SportModule<NfsRules, NfsScore, NfsRun> = {
   scoredNoun: "",
   minorNoun: "",
   formats: ["rounds", "knockout"],
+  groupRounds: { groups: [6, 4, 2], size: 4, through: 2 },
   tiebreakers: ["headToHead", "wins"],
   points: { win: 1, draw: 0, loss: 0 },
   rulesSchema,

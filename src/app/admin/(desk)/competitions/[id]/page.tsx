@@ -24,6 +24,7 @@ import { listParticipants } from "@/server/participants";
 import { getDesk } from "@/server/workspace";
 import { formatName, sports } from "@/sports";
 import { arrangedGroups, drawProblem } from "@/tournament/draw";
+import { groupCut } from "@/tournament/types";
 
 export const metadata: Metadata = { title: "Competition" };
 
@@ -39,9 +40,10 @@ export default async function CompetitionPage({
   const drawn = matches.length > 0;
   const target = { id, name };
   const { groupCount, qualifiersPerGroup } = competition.structure;
+  const cut = groupCut(competition);
   const groups =
-    format === "groups_knockout"
-      ? [...arrangedGroups(entries, groupCount).values()]
+    format === "groups_knockout" || cut
+      ? [...arrangedGroups(entries, cut ? cut.groups[0]! : groupCount).values()]
       : null;
   const base = `/admin/competitions/${id}`;
   const current = tab === "settings" && canManage ? "settings" : "draw";
@@ -155,8 +157,51 @@ export default async function CompetitionPage({
           .map(({ id, name, department }) => ({ id, name, department }))}
         problem={drawProblem(competition!, entries)}
         groups={groups}
-        qualifiers={qualifiersPerGroup}
-        autoGroups={competition!.structure.autoGroups}
+        qualifiers={cut?.through ?? qualifiersPerGroup}
+        autoGroups={!cut && competition!.structure.autoGroups}
+        size={cut?.size}
+      />
+    );
+  }
+
+  /** The groups of the round that comes next, until somebody has a result. */
+  function renderRoundGroups() {
+    const round = competition!.rounds.at(-1)?.round ?? 0;
+    const heats = matches.filter((match) => match.round === round);
+    const letters = [...new Set(heats.map((match) => match.group))];
+    if (
+      !cut ||
+      letters.length < 2 ||
+      heats.some(
+        (match) =>
+          match.status !== "scheduled" ||
+          match.field.some((slot) => slot.entered),
+      )
+    )
+      return null;
+    // Every run has the same groups.
+    const drivers = letters.map((letter) =>
+      heats
+        .find((match) => match.group === letter)!
+        .field.map((slot) => slot.entryId),
+    );
+    return (
+      <GroupBoard
+        key={round}
+        competitionId={id}
+        groups={drivers}
+        names={Object.fromEntries(
+          entries.map((entry) => [entry.id, entry.name]),
+        )}
+        qualifiers={cut.through}
+        drawn
+        size={
+          round === 1
+            ? cut.size
+            : Math.ceil(drivers.flat().length / drivers.length)
+        }
+        round={round}
+        title={`Round ${round} groups`}
       />
     );
   }
@@ -180,9 +225,10 @@ export default async function CompetitionPage({
     );
     const extras = matches.filter((match) => match.stage === "extra");
     const knockout = matches.some((match) => match.stage === "knockout");
-    const arranging = groups && canManage && !competition!.started;
+    const arranging = groups && !cut && canManage && !competition!.started;
     return (
       <div className="space-y-10">
+        {canManage && renderRoundGroups()}
         {arranging && (
           <GroupBoard
             competitionId={id}

@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import { arrangeGroupsAction, removeEntryAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,10 @@ export function GroupBoard({
   qualifiers,
   drawn,
   auto = false,
+  size,
+  round,
+  title = "Groups",
+  add,
 }: {
   competitionId: string;
   /** Entry ids by group, in order. */
@@ -47,6 +52,16 @@ export function GroupBoard({
   drawn: boolean;
   /** The number of groups still follows the number of entries. */
   auto?: boolean;
+  /**
+   * Most entries in a group. The number of groups is then fixed, and a player
+   * who comes to a full group swaps places with someone there.
+   */
+  size?: number;
+  /** For ranked rounds, which have new groups each time. */
+  round?: number;
+  title?: string;
+  /** Shown below a group, to add players to it. */
+  add?: (group: number) => ReactNode;
 }) {
   const { run, pending } = useRun();
   /** Shown instead of what is stored while changes are on their way. */
@@ -84,13 +99,31 @@ export function GroupBoard({
     setDraft(next);
     setSaving((count) => count + 1);
     const result = await run(() =>
-      arrangeGroupsAction({ competitionId, groups: next }),
+      arrangeGroupsAction({ competitionId, groups: next, round }),
     );
     setSaving((count) => count - 1);
     if (!result?.ok && mine === saves.current) setDraft(null);
   }
 
+  /** A player from elsewhere has to swap with someone in this group. */
+  const isFull = (id: string, group: number) =>
+    size !== undefined &&
+    groups[group]!.length >= size &&
+    !groups[group]!.includes(id);
+
   function move(id: string, { group, index }: Place) {
+    if (isFull(id, group)) {
+      const other = groups[group]!.at(index) ?? groups[group]!.at(-1)!;
+      setMessage(
+        `${names[id]} swapped places with ${names[other]} in group ${groupName(group)}.`,
+      );
+      void save(
+        groups.map((members) =>
+          members.map((one) => (one === id ? other : one === other ? id : one)),
+        ),
+      );
+      return;
+    }
     const next = groups.map((members) => members.filter((one) => one !== id));
     next[group]!.splice(index, 0, id);
     setMessage(
@@ -112,11 +145,14 @@ export function GroupBoard({
       .find((element) => element && board.current?.contains(element));
     if (!target) return null;
     const rows = [...target.querySelectorAll<HTMLElement>("[data-entry]")];
+    const group = Number(target.dataset.group);
+    // Between two players, or on the one to swap with.
+    const share = isFull(id, group) ? 1 : 0.5;
     return {
-      group: Number(target.dataset.group),
+      group,
       index: rows.filter((row) => {
         const box = row.getBoundingClientRect();
-        return row.dataset.entry !== id && y > box.top + box.height / 2;
+        return row.dataset.entry !== id && y > box.top + box.height * share;
       }).length,
     };
   }
@@ -206,40 +242,45 @@ export function GroupBoard({
     <section>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div>
-          <h2 className="text-xl">Groups</h2>
+          <h2 className="text-xl">{title}</h2>
           <p className="mt-1 max-w-prose text-sm text-muted-foreground">
             {plural(total, "entry", "entries")}. Drag a player by the dots to
-            another place or group. The best {qualifiers} of each group go to
-            the knockout.
+            another place or group. The best {qualifiers} of each group go to{" "}
+            {size ? "the next round" : "the knockout"}.
+            {size &&
+              " If a group is full, the player swaps with the one you drop them on."}
             {drawn &&
-              " You can change this until the first score is entered. Groups of another size get a new schedule."}
+              ` You can change this until the first ${size ? "result of the round" : "score"} is entered.`}
+            {drawn && !size && " Groups of another size get a new schedule."}
             {auto &&
               " Their number follows the number of entries until you change something here."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="icon"
-            aria-label="Fewer groups"
-            disabled={groups.length <= 1}
-            onClick={() => resize(groups.length - 1)}
-          >
-            <Minus />
-          </Button>
-          <output className="min-w-20 text-center font-semibold">
-            {plural(groups.length, "group")}
-          </output>
-          <Button
-            variant="secondary"
-            size="icon"
-            aria-label="More groups"
-            disabled={!canGrow}
-            onClick={() => resize(groups.length + 1)}
-          >
-            <Plus />
-          </Button>
-        </div>
+        {!size && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label="Fewer groups"
+              disabled={groups.length <= 1}
+              onClick={() => resize(groups.length - 1)}
+            >
+              <Minus />
+            </Button>
+            <output className="min-w-20 text-center font-semibold">
+              {plural(groups.length, "group")}
+            </output>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label="More groups"
+              disabled={!canGrow}
+              onClick={() => resize(groups.length + 1)}
+            >
+              <Plus />
+            </Button>
+          </div>
+        )}
       </div>
       <div
         ref={board}
@@ -248,6 +289,7 @@ export function GroupBoard({
         {groups.map((members, group) => {
           const others = members.filter((id) => id !== drag?.id);
           const line = drag?.over.group === group ? drag.over.index : -1;
+          const swaps = line >= 0 && isFull(drag!.id, group);
           return (
             <section
               key={group}
@@ -261,7 +303,9 @@ export function GroupBoard({
               <h3 className="flex items-baseline justify-between border-b border-border px-4 py-2.5 text-lg">
                 Group {groupName(group)}
                 <span className="font-sans text-sm font-normal text-muted-foreground">
-                  {plural(members.length, "entry", "entries")}
+                  {size
+                    ? `${members.length} of ${size}`
+                    : plural(members.length, "entry", "entries")}
                 </span>
               </h3>
               <ol className="min-h-14 py-1">
@@ -272,8 +316,15 @@ export function GroupBoard({
                     className={cn(
                       "flex items-center border-y-2 border-transparent pr-1",
                       id === drag?.id && "opacity-40",
-                      line >= 0 && id === others[line] && "border-t-primary",
-                      line >= others.length &&
+                      swaps &&
+                        id === (others[line] ?? others.at(-1)) &&
+                        "border-y-primary bg-secondary",
+                      !swaps &&
+                        line >= 0 &&
+                        id === others[line] &&
+                        "border-t-primary",
+                      !swaps &&
+                        line >= others.length &&
                         id === others.at(-1) &&
                         "border-b-primary",
                     )}
@@ -325,6 +376,7 @@ export function GroupBoard({
                   </li>
                 ))}
               </ol>
+              {add?.(group)}
             </section>
           );
         })}

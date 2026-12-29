@@ -1,3 +1,4 @@
+import { inText } from "@/lib/utils";
 import type { CompetitionView } from "@/server/views";
 
 /** Everything that waits for an organiser, most urgent first. */
@@ -9,7 +10,7 @@ export function attention(competitions: CompetitionView[]) {
     const setup = `/admin/competitions/${id}`;
     return [
       ...competition.ties.map((tie) => ({
-        text: `${name}: settle the tie in ${tie.label.toLowerCase()}`,
+        text: `${name}: settle the tie in ${inText(tie.label)}`,
         href: results,
       })),
       ...(competition.decided

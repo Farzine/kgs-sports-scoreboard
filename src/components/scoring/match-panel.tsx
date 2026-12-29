@@ -36,6 +36,7 @@ import { FifaForm } from "./fifa-form";
 import { NfsForm } from "./nfs-form";
 import { SaveState, type DuelFormProps } from "./parts";
 import { TableTennisForm } from "./table-tennis-form";
+import { inText } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the sport decides the score type */
 const FORMS: Record<
@@ -82,7 +83,7 @@ export function MatchPanel(props: Props) {
           </h2>
           <p className="text-sm text-muted-foreground">
             {match.competition}
-            {match.sides.length > 0 && `, ${match.label.toLowerCase()}`}
+            {match.sides.length > 0 && `, ${inText(match.label)}`}
             {match.venue && `, ${match.venue}`}
             {match.scheduledAt &&
               `, ${formatClock(match.scheduledAt, timezone)}`}
@@ -274,6 +275,7 @@ function Round({ match, rules }: Props) {
   // Stable order while typing. The ranking is shown next to each name.
   const slots = match.field.toSorted((x, y) => x.name.localeCompare(y.name));
   const engine = fieldEngine(match.sport);
+  const part = match.group ? "group" : "round";
   const open = slots.filter(
     (slot) => !slot.entered || engine.incomplete(slot.data, rules),
   );
@@ -300,7 +302,7 @@ function Round({ match, rules }: Props) {
               )
             }
           >
-            Start the round
+            Start the {part}
           </Button>
         )}
       </div>
@@ -345,16 +347,18 @@ function Round({ match, rules }: Props) {
                 }),
               {
                 ask: {
-                  title: `Close ${match.label.toLowerCase()}?`,
-                  body: "The ranking becomes final and the next round is filled with everyone who got through.",
-                  action: "Close the round",
+                  title: `Close ${inText(match.label)}?`,
+                  body: match.group
+                    ? "The ranking becomes final. When every group of the round is closed, those who got through are spread over the next one."
+                    : "The ranking becomes final and the next round is filled with everyone who got through.",
+                  action: `Close the ${part}`,
                 },
-                success: "Round is final",
+                success: match.group ? "Group is final" : "Round is final",
               },
             )
           }
         >
-          Close the round
+          Close the {part}
         </Button>
       </div>
     </div>

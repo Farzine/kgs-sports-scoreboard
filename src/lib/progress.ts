@@ -1,6 +1,6 @@
 import type { CompetitionView, MatchView } from "@/server/views";
 import { knockoutRoundName } from "@/tournament/labels";
-import { bracketPart } from "@/tournament/types";
+import { bracketPart, groupCut } from "@/tournament/types";
 
 export interface Step {
   name: string;
@@ -44,8 +44,13 @@ export function steps(competition: CompetitionView): Step[] {
         rounds[round - 1]?.final ? "Final" : `Round ${round}`,
         (match) => match.round === round,
       );
-    // How many rounds it takes is known only when the final has begun.
-    if (rounds.length && !rounds.at(-1)!.final) add("Final", () => false);
+    if (rounds.length && !rounds.at(-1)!.final) {
+      // Without groups, nobody knows how many rounds it takes to the final.
+      const planned = groupCut(competition)?.groups.length ?? 0;
+      for (let round = last + 1; round <= planned; round++)
+        add(`Round ${round}`, () => false);
+      add("Final", () => false);
+    }
   }
 
   const over = competition.status === "completed";
@@ -91,6 +96,8 @@ export function leader(competition: CompetitionView): Leader | null {
   const name = (id: string) => entries.find((entry) => entry.id === id)!.name;
   const round = rounds.at(-1);
   if (round) {
+    // Every group has its own leader.
+    if (round.rows[0]?.group) return null;
     // Before the first result of a new round, nobody is in front.
     const [first] = matches
       .filter((match) => match.round === round.round)

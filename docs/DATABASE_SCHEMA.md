@@ -31,23 +31,23 @@ A participant has `name`, `department`, `designation` (job title, optional), `em
 
 ## competitions
 
-| Field                               | Meaning                                                                                                                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sport`, `format`, `entryKind`      | What is played and who enters: solo, pair or team                                                                                                          |
-| `rules`                             | Settings of the sport, checked by its engine                                                                                                               |
-| `structure`                         | Groups, places that go through, whether their number follows the entries, single or double elimination, points, tie-breaks, Swiss rounds, cut, heats, runs |
-| `tieDecisions`                      | Orders an organiser set for complete ties, as a list for every table. Each order counts only for exactly those entries                                     |
-| `status`                            | setup (no draw), ready, live, completed (results confirmed)                                                                                                |
-| `published`                         | Visible to the public                                                                                                                                      |
-| `placements`, `confirmedAt`         | The final order. Filled only by confirming the results                                                                                                     |
-| `matchMinutes`, `startsAt`, `venue` | Used to plan the schedule                                                                                                                                  |
-| `revision`, `lockedUntil`           | Keep simultaneous changes apart                                                                                                                            |
+| Field                               | Meaning                                                                                                                                                                                                                             |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sport`, `format`, `entryKind`      | What is played and who enters: solo, pair or team                                                                                                                                                                                   |
+| `rules`                             | Settings of the sport, checked by its engine                                                                                                                                                                                        |
+| `structure`                         | Groups, places that go through, whether their number follows the entries, single or double elimination, points, tie-breaks, Swiss rounds, cut (a share, a number, or the best of each group with the groups per round), heats, runs |
+| `tieDecisions`                      | Orders an organiser set for complete ties, as a list for every table. Each order counts only for exactly those entries                                                                                                              |
+| `status`                            | setup (no draw), ready, live, completed (results confirmed)                                                                                                                                                                         |
+| `published`                         | Visible to the public                                                                                                                                                                                                               |
+| `placements`, `confirmedAt`         | The final order. Filled only by confirming the results                                                                                                                                                                              |
+| `matchMinutes`, `startsAt`, `venue` | Used to plan the schedule                                                                                                                                                                                                           |
+| `revision`, `lockedUntil`           | Keep simultaneous changes apart                                                                                                                                                                                                     |
 
 ## entries
 
 One place in a competition: `participantIds`, `label` (the name of a team, or a pair's own name), `seed`, `group`. A team exists only in its competition, so one person can be in different teams. The unique index on competition and participant, for entries with `exclusive`, stops anyone from being registered twice. "The same person may enter more than once" switches `exclusive` off.
 
-`group` can be set before the draw, when an organiser arranges the groups. The order inside a group is the order of the seeds.
+`group` can be set before the draw, when an organiser arranges the groups. The order inside a group is the order of the seeds. For ranked rounds it is the group of round 1. Later groups are only in the matches.
 
 ## matches
 

@@ -1,8 +1,9 @@
-import { buildHeats } from "./draw";
+import { buildGroupHeats, buildHeats, nextGroups } from "./draw";
 import { computeRound } from "./field";
 import { computeStandings, openTies } from "./standings";
 import { pairSwissRound } from "./swiss";
 import {
+  groupCut,
   hasProgress,
   loserOf,
   newMatch,
@@ -267,11 +268,16 @@ export function reconcile(
 
     for (let round = 1; roundOf(round).length > 0; round++) {
       const table = computeRound(competition, round, [...matches.values()]);
-      for (const entryIds of table.openTies)
-        ties.push({ key: `round:${round}`, label: `Round ${round}`, entryIds });
-      const through = table.rows
-        .filter((row) => row.qualified)
-        .map((row) => row.entryId);
+      for (const entryIds of table.openTies) {
+        const { group } = table.rows.find((r) => r.entryId === entryIds[0])!;
+        ties.push({
+          key: `round:${round}`,
+          label: group ? `Group ${group}, round ${round}` : `Round ${round}`,
+          entryIds,
+        });
+      }
+      const qualified = table.rows.filter((row) => row.qualified);
+      const through = qualified.map((row) => row.entryId);
       const goesOn =
         table.complete &&
         !table.final &&
@@ -281,6 +287,7 @@ export function reconcile(
         dropFrom(round + 1);
         break;
       }
+      // Who is in which group may have been changed by an organiser.
       const next = new Set(
         roundOf(round + 1).flatMap((match) =>
           match.field.map((slot) => slot.entryId),
@@ -288,9 +295,15 @@ export function reconcile(
       );
       if (next.size !== through.length || through.some((id) => !next.has(id))) {
         dropFrom(round + 1);
-        buildHeats(competition, through, round + 1).forEach((match) =>
-          matches.set(match.key, match),
-        );
+        const cut = groupCut(competition);
+        const heats = cut
+          ? buildGroupHeats(
+              competition,
+              nextGroups(cut, round + 1, qualified),
+              round + 1,
+            )
+          : buildHeats(competition, through, round + 1);
+        heats.forEach((match) => matches.set(match.key, match));
       }
     }
   }

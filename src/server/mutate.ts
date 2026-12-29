@@ -1,6 +1,6 @@
 import "server-only";
 import type { ClientSession } from "mongoose";
-import { knockoutRounds, matchLabel } from "@/tournament/labels";
+import { knockoutRounds, matchLabel, roundLabel } from "@/tournament/labels";
 import { reconcile, type Tie } from "@/tournament/reconcile";
 import type { CompetitionData, EntryData } from "@/tournament/types";
 import { recordAudit, type AuditInput } from "./audit";
@@ -171,10 +171,10 @@ export async function mutateCompetition<T>(
         now: new Date(),
         nameOf: (id) => (id && names.get(id)) || "To be decided",
         describe(match) {
+          if (match.stage === "round")
+            return roundLabel(match, context.data.structure);
           const label = matchLabel(match, knockoutRounds(context.matches));
-          return match.sides.length
-            ? `${label}: ${match.sides.map((side) => context.nameOf(side.entryId)).join(" v ")}`
-            : `${label}, heat ${match.position}`;
+          return `${label}: ${match.sides.map((side) => context.nameOf(side.entryId)).join(" v ")}`;
         },
         find(matchId) {
           const match = context.matches.find((row) => row.id === matchId);

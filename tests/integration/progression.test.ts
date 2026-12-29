@@ -759,6 +759,187 @@ describe("Ranked rounds", () => {
   });
 });
 
+describe("Groups and a final", () => {
+  const structure = {
+    cut: {
+      mode: "groups" as const,
+      groups: [3, 2],
+      size: 3,
+      through: 2,
+    },
+    cutTies: "decider" as const,
+  };
+  const newRace = async (eventId: string) =>
+    (
+      await createCompetition(
+        admin,
+        competitionInput(eventId, "nfs", "rounds", structure),
+      )
+    ).id;
+  const byGroup = async (id: string) => {
+    const entries = await Entries.find({ competitionId: toId(id) })
+      .sort({ seed: 1 })
+      .lean();
+    return ["A", "B", "C"].map((group) =>
+      entries
+        .filter((entry) => entry.group === group)
+        .map((entry) => String(entry._id)),
+    );
+  };
+  /** Nine drivers, put into their groups by hand, and the draw. */
+  async function drawnRace() {
+    const eventId = await newEvent();
+    const id = await newRace(eventId);
+    const people = await newPeople(eventId, 9);
+    for (const group of [2, 0, 1])
+      await addEntries(admin, {
+        competitionId: id,
+        participantIds: people.slice(group * 3, group * 3 + 3),
+        group,
+      });
+    await makeDraw(admin, { competitionId: id, method: "seeded" });
+    return { id, eventId, people, cup: new TestCompetition(id) };
+  }
+  const drive = async (cup: TestCompetition, round: number) => {
+    for (const match of (await cup.all()).filter((m) => m.round === round)) {
+      for (const [index, slot] of match.field.entries())
+        await saveEntry(admin, {
+          matchId: match.id,
+          entryId: slot.entryId,
+          version: slot.version,
+          data: {
+            status: "finished",
+            timeMs: 60_000 + index,
+            penaltyMs: 0,
+            bestLapMs: null,
+            vehicle: "",
+          },
+        });
+      await cup.finalize(match.key, undefined);
+    }
+  };
+
+  it("fills each group by hand, up to its size", async () => {
+    const eventId = await newEvent();
+    const id = await newRace(eventId);
+    const people = await newPeople(eventId, 9);
+    const add = (group: number, from: number, to: number) =>
+      addEntries(admin, {
+        competitionId: id,
+        participantIds: people.slice(from, to),
+        group,
+      });
+    await add(1, 0, 2);
+    await expect(add(1, 2, 4)).rejects.toThrow(/Group B has room for 1 more/);
+    await add(1, 2, 3);
+    await expect(add(1, 3, 4)).rejects.toThrow(/Group B is full/);
+    await expect(add(3, 3, 4)).rejects.toThrow(/no longer there/);
+    expect((await byGroup(id)).map((group) => group.length)).toEqual([0, 3, 0]);
+    await expect(
+      makeDraw(admin, { competitionId: id, method: "seeded" }),
+    ).rejects.toThrow(/Group A needs at least two/);
+
+    // Saving other settings leaves the groups alone.
+    const {
+      eventId: _,
+      sport: __,
+      ...input
+    } = competitionInput(eventId, "nfs", "rounds", {
+      ...structure,
+      autoGroups: true,
+      cut: { ...structure.cut, size: 4 },
+    });
+    await updateCompetition(admin, { competitionId: id, ...input });
+    expect((await byGroup(id))[1]).toHaveLength(3);
+    await add(1, 3, 4);
+    expect((await byGroup(id))[1]).toHaveLength(4);
+  });
+
+  it("plans every round and keeps the groups when the draw is cleared", async () => {
+    const { id, eventId, cup } = await drawnRace();
+    const groups = await byGroup(id);
+    const fields = async (round: number) =>
+      (await cup.all())
+        .filter((match) => match.round === round)
+        .map((match) => match.field.map((slot) => slot.entryId));
+    expect(await fields(1)).toEqual(groups);
+    await drive(cup, 1);
+    const second = (await cup.all()).filter((match) => match.round === 2);
+    expect(second.map((match) => match.field.length)).toEqual([3, 3]);
+    expect(second.every((match) => match.scheduledAt)).toBe(true);
+
+    const [view] = await loadCompetitions(eventId, false);
+    expect(view!.tables).toEqual([]);
+    expect(view!.matches.map((match) => match.label)).toEqual([
+      "Group A, round 1",
+      "Group B, round 1",
+      "Group C, round 1",
+      "Group A, round 2",
+      "Group B, round 2",
+    ]);
+    await drive(cup, 2);
+    expect(await fields(3)).toEqual([expect.any(Array)]);
+    expect((await fields(3))[0]).toHaveLength(4);
+    await drive(cup, 3);
+    await confirmResults(admin, { competitionId: id });
+    const stored = await Competitions.findById(id).lean();
+    expect(stored!.placements.map((row) => row.place)).toEqual([
+      1, 2, 3, 4, 5, 5, 7, 7, 7,
+    ]);
+
+    await clearDraw(admin, {
+      competitionId: id,
+      confirmName: "Need for Speed cup",
+    });
+    expect(await byGroup(id)).toEqual(groups);
+  });
+
+  it("lets an organiser swap drivers until the round has a result", async () => {
+    const { id, cup } = await drawnRace();
+    const fields = async (round: number) =>
+      (await cup.all())
+        .filter((match) => match.round === round)
+        .map((match) => match.field.map((slot) => slot.entryId));
+    const swapped = ([a, b, ...rest]: string[][]) => [
+      [b![0]!, ...a!.slice(1)],
+      [a![0]!, ...b!.slice(1)],
+      ...rest,
+    ];
+    const send = (round: number, groups: string[][]) =>
+      arrangeGroups(admin, { competitionId: id, round, groups });
+
+    const first = swapped(await fields(1));
+    await send(1, first);
+    expect(await fields(1)).toEqual(first);
+    expect(await byGroup(id)).toEqual(first);
+    const [a, b, c] = first;
+    await expect(send(1, [[...a!, b![0]!], b!.slice(1), c!])).rejects.toThrow(
+      /from 2 to 3/,
+    );
+    await expect(send(1, [a!, b!, a!])).rejects.toThrow(/groups changed/);
+    await expect(send(2, [a!, b!])).rejects.toThrow(/groups changed/);
+
+    await drive(cup, 1);
+    await expect(send(1, first)).rejects.toThrow(/cannot change/);
+    const second = swapped(await fields(2));
+    await send(2, second);
+    expect(await fields(2)).toEqual(second);
+    // The groups of round 1 are history, and a later save changes nothing.
+    expect(await byGroup(id)).toEqual(first);
+    await drive(cup, 2);
+    expect(await fields(2)).toEqual(second);
+  });
+
+  it("is offered for Need for Speed only", async () => {
+    await expect(
+      createCompetition(
+        admin,
+        competitionInput(await newEvent(), "darts", "rounds", structure),
+      ),
+    ).rejects.toThrow(/no rounds in groups/);
+  });
+});
+
 describe("Setting up", () => {
   it("does not register the same person twice", async () => {
     const eventId = await newEvent();

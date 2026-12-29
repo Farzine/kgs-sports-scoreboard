@@ -1,4 +1,9 @@
-import { bracketPart, type MatchData, type Source } from "./types";
+import {
+  bracketPart,
+  type MatchData,
+  type Source,
+  type Structure,
+} from "./types";
 
 /** "Final", "Semi-final", "Round of 16" and so on. */
 export function knockoutRoundName(round: number, rounds: number) {
@@ -40,6 +45,21 @@ export function matchLabel(match: MatchData, knockoutRounds: number): string {
     case "extra":
       return "Extra match";
   }
+}
+
+/** "Group B, round 1", "Final" or "Round 2, heat 3" for a ranked round. */
+export function roundLabel(
+  match: MatchData,
+  { cut, heatSize, runs }: Structure,
+) {
+  const round = `Round ${match.round}`;
+  if (cut.mode !== "groups")
+    return heatSize + runs > 1 ? `${round}, heat ${match.position}` : round;
+  // Only the final is played without groups.
+  const name = match.group
+    ? `Group ${match.group}, ${round.toLowerCase()}`
+    : "Final";
+  return runs > 1 ? `${name}, run ${/\d+$/.exec(match.key)![0]}` : name;
 }
 
 /** Shown while nobody is known for a place yet. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import {
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/field";
 import { ENTRY_KIND_LABELS } from "@/lib/constants";
 import { competitionFields } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
 import {
   FORMAT_LABELS,
   sports,
@@ -37,7 +39,11 @@ import {
   type Sport,
   type Tiebreaker,
 } from "@/sports";
-import { defaultStructure, type Structure } from "@/tournament/types";
+import {
+  defaultStructure,
+  groupPlan,
+  type Structure,
+} from "@/tournament/types";
 import { OrderList } from "./order-list";
 import { useRun } from "./run";
 
@@ -71,7 +77,14 @@ interface Values {
   allowRepeatEntries: boolean;
   rules: Record<string, unknown>;
   structure: Omit<Structure, "cut"> & {
-    cut: { mode: "none" | "percent" | "count"; value?: number };
+    /** Holds the settings of every mode. Saving keeps those of the chosen one. */
+    cut: {
+      mode: Structure["cut"]["mode"];
+      value?: number;
+      groups?: number[];
+      size?: number;
+      through?: number;
+    };
   };
 }
 
@@ -124,35 +137,56 @@ export function CompetitionForm({
   const engine = sports[sport];
   const router = useRouter();
   const { run, pending } = useRun();
+  const structure = defaultStructure(engine.points, [...engine.tiebreakers]);
   const form = useForm<Values>({
     // The rules differ by sport, so the schema is put together here.
     resolver: zodResolver(
       z.object({ ...competitionFields, rules: engine.rulesSchema }),
     ) as unknown as Resolver<Values>,
-    defaultValues: competition ?? {
-      name: engine.name,
-      description: "",
-      venue: "",
-      startsAt: "",
-      matchMinutes: 15,
-      format: engine.formats[0],
-      entryKind: "solo",
-      allowRepeatEntries: false,
-      rules: engine.defaultRules,
-      structure: defaultStructure(engine.points, [...engine.tiebreakers]),
-    },
+    defaultValues: competition
+      ? {
+          ...competition,
+          structure: {
+            ...competition.structure,
+            cut: {
+              value: 50,
+              ...engine.groupRounds,
+              ...competition.structure.cut,
+            },
+          },
+        }
+      : {
+          name: engine.name,
+          description: "",
+          venue: "",
+          startsAt: "",
+          matchMinutes: 15,
+          format: engine.formats[0],
+          entryKind: "solo",
+          allowRepeatEntries: false,
+          rules: engine.defaultRules,
+          structure: engine.groupRounds
+            ? {
+                ...structure,
+                cut: { value: 50, ...engine.groupRounds, mode: "groups" },
+                // Exactly the best of each group go on.
+                cutTies: "decider",
+              }
+            : structure,
+        },
   });
-  const [format, autoGroups, elimination, cutMode, scoring] = useWatch({
+  const [format, autoGroups, elimination, cut, scoring] = useWatch({
     control: form.control,
     name: [
       "format",
       "structure.autoGroups",
       "structure.elimination",
-      "structure.cut.mode",
+      "structure.cut",
       "rules.scoring",
     ],
   });
 
+  const cutMode = cut.mode;
   const tools: Tools = {
     register: form.register,
     error: (name) =>
@@ -321,11 +355,45 @@ export function CompetitionForm({
               name="structure.cut.mode"
               label="Who goes to the next round"
             >
+              {engine.groupRounds && (
+                <option value="groups">The best of each group</option>
+              )}
               <option value="none">Nobody, there is one round</option>
               <option value="percent">A share of the round</option>
               <option value="count">A fixed number</option>
             </Pick>
-            {cutMode !== "none" && (
+            {cutMode === "groups" && (
+              <>
+                <Num
+                  {...tools}
+                  name="structure.cut.size"
+                  label="Most players in a group"
+                  hint="In round 1. Later groups are as big as the results make them."
+                  min={(cut.through || 1) + 1}
+                  max={100}
+                />
+                <Num
+                  {...tools}
+                  name="structure.cut.through"
+                  label="Places that go through per group"
+                  min={1}
+                  max={50}
+                />
+                <Controller
+                  control={form.control}
+                  name="structure.cut.groups"
+                  render={({ field }) => (
+                    <RoundGroups
+                      groups={field.value!}
+                      size={cut.size!}
+                      through={cut.through!}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+              </>
+            )}
+            {(cutMode === "percent" || cutMode === "count") && (
               <>
                 <Num
                   {...tools}
@@ -346,24 +414,28 @@ export function CompetitionForm({
                   min={2}
                   max={100}
                 />
-                <Pick
-                  {...tools}
-                  name="structure.cutTies"
-                  label="Level on the last place"
-                >
-                  <option value="include">Everyone who is level goes on</option>
-                  <option value="decider">I decide, after a decider</option>
-                </Pick>
               </>
             )}
-            <Num
-              {...tools}
-              name="structure.heatSize"
-              label="People per heat"
-              hint="0 means everyone plays together."
-              min={0}
-              max={100}
-            />
+            {cutMode !== "none" && (
+              <Pick
+                {...tools}
+                name="structure.cutTies"
+                label="Level on the last place"
+              >
+                <option value="include">Everyone who is level goes on</option>
+                <option value="decider">I decide, after a decider</option>
+              </Pick>
+            )}
+            {cutMode !== "groups" && (
+              <Num
+                {...tools}
+                name="structure.heatSize"
+                label="People per heat"
+                hint="0 means everyone plays together."
+                min={0}
+                max={100}
+              />
+            )}
             <Num
               {...tools}
               name="structure.runs"
@@ -560,6 +632,106 @@ function Group({
         {children}
       </div>
     </fieldset>
+  );
+}
+
+const MOST_ROUNDS = 5;
+
+/** How many groups each round has, and who that leaves for the next one. */
+function RoundGroups({
+  groups,
+  size,
+  through,
+  onChange,
+}: {
+  groups: number[];
+  size: number;
+  through: number;
+  onChange: (groups: number[]) => void;
+}) {
+  const plan = groupPlan({ groups, size, through });
+  const finalists = groups.at(-1)! * through;
+  const room = Math.floor(finalists / (through + 1));
+  return (
+    <div className="sm:col-span-2">
+      <p className="mb-2 text-sm font-semibold">Groups in each round</p>
+      <ol className="divide-y divide-border rounded-md border border-border">
+        {plan.map(({ count, players, most }, index) => {
+          const [fewest, biggest] = [
+            Math.floor(players / count),
+            Math.ceil(players / count),
+          ];
+          const wrong = !(count >= 2 && count <= most);
+          return (
+            <li
+              key={index}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2"
+            >
+              <label
+                htmlFor={`groups-${index}`}
+                className="w-18 shrink-0 font-medium"
+              >
+                Round {index + 1}
+              </label>
+              <Input
+                id={`groups-${index}`}
+                type="number"
+                inputMode="numeric"
+                className="w-18 shrink-0"
+                min={2}
+                max={most}
+                aria-invalid={wrong}
+                aria-describedby={`groups-${index}-text`}
+                value={Number.isNaN(count) ? "" : count}
+                onChange={(event) =>
+                  onChange(groups.with(index, event.target.valueAsNumber))
+                }
+              />
+              <span
+                id={`groups-${index}-text`}
+                className={cn(
+                  "min-w-0 flex-1 text-sm max-sm:order-last max-sm:basis-full",
+                  wrong ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {!wrong
+                  ? `${index ? "groups of" : "groups of up to"} ${fewest === biggest ? fewest : `${fewest} or ${biggest}`}, ${count * through} go through`
+                  : most < 2
+                    ? "Too few players are left. Remove this round."
+                    : `Enter a number from 2 to ${most}.`}
+              </span>
+              {index > 0 && index === groups.length - 1 && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="ml-auto"
+                  aria-label={`Remove round ${index + 1}`}
+                  onClick={() => onChange(groups.slice(0, -1))}
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </li>
+          );
+        })}
+        <li className="flex min-h-14 items-center gap-3 px-3 py-2">
+          <span className="w-18 shrink-0 font-medium">Final</span>
+          <span className="text-sm text-muted-foreground">
+            {Number.isNaN(finalists)
+              ? "Everyone who is left"
+              : `${finalists} players`}
+          </span>
+        </li>
+      </ol>
+      <Button
+        variant="secondary"
+        className="mt-3"
+        disabled={groups.length >= MOST_ROUNDS || !(room >= 2)}
+        onClick={() => onChange([...groups, room])}
+      >
+        <Plus aria-hidden /> Add a round before the final
+      </Button>
+    </div>
   );
 }
 

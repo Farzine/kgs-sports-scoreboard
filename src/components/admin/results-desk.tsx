@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { confirmResultsAction, decideTieAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, inText } from "@/lib/utils";
 import type { Tie } from "@/tournament/reconcile";
 import { OrderList } from "./order-list";
 import { useRun } from "./run";
@@ -28,7 +28,7 @@ export function TieDesk({
         settled ? "border-border" : "border-gold/60",
       )}
     >
-      <h3 className="text-lg">Tie in {tie.label.toLowerCase()}</h3>
+      <h3 className="text-lg">Tie in {inText(tie.label)}</h3>
       <p className="mt-1 mb-3 text-sm text-muted-foreground">
         {settled
           ? "You settled this one. Change the order if it was a mistake."

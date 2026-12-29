@@ -5,6 +5,7 @@ import { isField, sports } from "@/sports";
 import { competitionFields } from "@/lib/schemas";
 import { fromLocalInput } from "@/lib/time";
 import {
+  arrangedGroups,
   drawCompetition,
   drawProblem,
   groupName,
@@ -13,7 +14,13 @@ import {
 } from "@/tournament/draw";
 import { computePlacements } from "@/tournament/placements";
 import { reconcile, settledTies } from "@/tournament/reconcile";
-import { hasProgress, sameEntries, sportSchema } from "@/tournament/types";
+import {
+  groupCut,
+  hasProgress,
+  sameEntries,
+  sportSchema,
+  type GroupCut,
+} from "@/tournament/types";
 import { recordAudit } from "./audit";
 import type { CurrentUser } from "./auth";
 import { connect, inTransaction } from "./db";
@@ -51,6 +58,8 @@ export const addEntriesSchema = competitionTargetSchema.extend({
     .array(idSchema)
     .min(1, "Choose at least one person.")
     .max(500),
+  /** Straight into this group of a competition with groups and a final. */
+  group: z.number().int().min(0).max(15).optional(),
 });
 export const addPairSchema = competitionTargetSchema.extend({
   participantIds: z.array(idSchema).length(2, "Choose two people."),
@@ -68,6 +77,8 @@ export const seedOrderSchema = competitionTargetSchema.extend({
 export const arrangeGroupsSchema = competitionTargetSchema.extend({
   /** Everyone in their group, in order. The first list is group A. */
   groups: z.array(z.array(idSchema).max(500)).min(1).max(16),
+  /** Only for groups and a final, where every round has new groups. */
+  round: z.number().int().min(1).max(20).optional(),
 });
 export const drawSchema = competitionTargetSchema.extend({
   method: z.enum(["random", "seeded"]),
@@ -113,6 +124,11 @@ function checkFormat({
     throw new AppError(
       "invalid",
       `${sports[sport].name} has no double elimination.`,
+    );
+  if (groupCut({ format, structure }) && !sports[sport].groupRounds)
+    throw new AppError(
+      "invalid",
+      `${sports[sport].name} has no rounds in groups.`,
     );
   if (isField(format) && entryKind !== "solo")
     throw new AppError("invalid", "Ranked rounds are played individually.");
@@ -206,8 +222,9 @@ export async function updateCompetition(
 
     if (
       input.format !== competition.format ||
-      input.structure.groupCount !== competition.structure.groupCount ||
-      (input.structure.autoGroups && !work.data.structure.autoGroups)
+      (input.format === "groups_knockout" &&
+        (input.structure.groupCount !== competition.structure.groupCount ||
+          (input.structure.autoGroups && !work.data.structure.autoGroups)))
     )
       // Groups arranged for the old number no longer fit.
       await Entries.updateMany(
@@ -377,6 +394,10 @@ export async function addEntries(
       requireNoDraw(work);
       requireKind(work, "solo");
       const people = await loadPeople(work, input.participantIds);
+      const group =
+        input.group === undefined
+          ? null
+          : await roomInGroup(work, input.group, people.length);
       const seed = nextSeed(work);
       fitGroups(work, work.entries.length + people.length);
       await duplicateGuard(() =>
@@ -386,6 +407,7 @@ export async function addEntries(
             competitionId: work.competition._id,
             participantIds: [person._id],
             seed: seed + index,
+            group,
             exclusive: !work.competition.allowRepeatEntries,
           })),
           { session: work.session },
@@ -398,6 +420,34 @@ export async function addEntries(
       return { added: people.length };
     },
   );
+}
+
+/** The letter of a group that has a place for so many more. */
+async function roomInGroup(work: Work, index: number, count: number) {
+  const cut = groupCut(work.data);
+  const groups =
+    cut && arrangedGroups(work.entries.map(toEntryData), cut.groups[0]!);
+  const letter = groupName(index);
+  const members = groups?.get(letter);
+  if (!cut || !groups || !members)
+    throw new AppError("conflict", "This group is no longer there. Try again.");
+  const room = Math.max(0, cut.size - members.length);
+  if (count > room)
+    throw new AppError(
+      "invalid",
+      room
+        ? `Group ${letter} has room for ${room} more.`
+        : `Group ${letter} is full.`,
+    );
+  // Whoever was only shown in a group stays there when others come in.
+  for (const [name, ids] of groups)
+    for (const entry of work.entries)
+      if (ids.includes(String(entry._id))) entry.group = name;
+  await writeSeeds(
+    work,
+    work.entries.map((entry) => String(entry._id)),
+  );
+  return letter;
 }
 
 export async function addPair(
@@ -554,9 +604,11 @@ async function writeSeeds(work: Work, entryIds: string[]) {
  */
 export async function arrangeGroups(
   user: CurrentUser,
-  { competitionId, groups }: z.infer<typeof arrangeGroupsSchema>,
+  { competitionId, groups, round = 1 }: z.infer<typeof arrangeGroupsSchema>,
 ) {
   return mutateCompetition(user, competitionId, "manage", async (work) => {
+    const cut = groupCut(work.data);
+    if (cut) return arrangeRound(work, cut, round, groups);
     if (work.data.format !== "groups_knockout")
       throw new AppError("invalid", "This competition has no groups.");
     if (work.matches.some(hasProgress))
@@ -607,6 +659,65 @@ export async function arrangeGroups(
     });
     return {};
   });
+}
+
+/** Changes who drives in which group of a round that has not started. */
+async function arrangeRound(
+  work: Work,
+  cut: GroupCut,
+  round: number,
+  groups: string[][],
+) {
+  const rows = work.matches.filter((match) => match.round === round);
+  if (rows.some(hasProgress))
+    throw new AppError(
+      "invalid",
+      "Groups cannot change once somebody in this round has a result.",
+    );
+  const known =
+    round === 1
+      ? work.entries.map((entry) => String(entry._id))
+      : [
+          ...new Set(
+            rows.flatMap((row) => row.field.map((slot) => slot.entryId)),
+          ),
+        ];
+  const count = rows.length
+    ? new Set(rows.map((row) => row.group)).size
+    : cut.groups[0]!;
+  if (!sameEntries(known, groups.flat()) || groups.length !== count)
+    throw new AppError("conflict", "The groups changed. Try again.");
+
+  if (rows.length) {
+    const most =
+      round === 1 ? cut.size : Math.ceil(known.length / groups.length);
+    if (groups.some(({ length }) => length < 2 || length > most))
+      throw new AppError(
+        "invalid",
+        `Each group needs from 2 to ${most} players.`,
+      );
+    const slots = new Map(
+      rows.flatMap((row) => row.field.map((slot) => [slot.entryId, slot])),
+    );
+    for (const row of rows) {
+      const index = groups.findIndex((_, i) => groupName(i) === row.group);
+      // A final has no letter and nobody to swap with.
+      row.field = (groups[index] ?? groups[0]!).map((id) => slots.get(id)!);
+    }
+  }
+  if (round === 1) {
+    for (const entry of work.entries)
+      entry.group = groupName(
+        groups.findIndex((members) => members.includes(String(entry._id))),
+      );
+    await writeSeeds(work, groupOrder(groups));
+  }
+  work.audit({
+    action: "competition.groups",
+    summary: `${work.competition.name}: arranged the groups of round ${round}`,
+    after: groups.map((members) => members.map((id) => work.nameOf(id))),
+  });
+  return {};
 }
 
 function shuffled<T>(items: T[]) {
@@ -698,6 +809,8 @@ export async function clearDraw(
         placements: [],
         confirmedAt: null,
       });
+      // Groups that were put together by hand are part of the entries.
+      if (groupCut(work.data)) return {};
       for (const entry of work.entries) entry.group = null;
       await Entries.updateMany(
         { competitionId: work.competition._id },

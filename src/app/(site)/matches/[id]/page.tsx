@@ -14,8 +14,10 @@ import { Scoreboard } from "@/components/sports/scoreboard";
 import { STATUS_LABELS } from "@/components/ui/badge";
 import { isBye, recentMatches, sportPath } from "@/lib/select";
 import { formatDateTime } from "@/lib/time";
+import { groupTables } from "@/tournament/field";
 import { getSnapshot } from "@/server/public";
 import type { MatchView } from "@/server/views";
+import { inText } from "@/lib/utils";
 
 type Props = PageProps<"/matches/[id]">;
 
@@ -32,7 +34,7 @@ async function find(params: Props["params"]) {
 const title = (match: MatchView) =>
   match.sides.length
     ? match.sides.map((side) => side.name).join(" v ")
-    : `${match.competition}, ${match.label.toLowerCase()}`;
+    : `${match.competition}, ${inText(match.label)}`;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await find(params);
@@ -44,8 +46,11 @@ export default async function MatchPage({ params }: Props) {
   if (!found) notFound();
   const { match, competition, event } = found;
   const { timezone } = event;
-  const table =
+  const round =
     match.stage === "round" ? competition.rounds[match.round - 1] : undefined;
+  const table =
+    round &&
+    (groupTables(round).find(({ group }) => group === match.group) ?? round);
 
   // Where the winner and the loser play next.
   const onward = competition.matches.flatMap((item) =>

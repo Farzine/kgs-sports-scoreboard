@@ -8,7 +8,7 @@ import { LiveBadge } from "@/components/ui/badge";
 import { QuickLink } from "@/components/ui/quick-link";
 import { allMatches, bySchedule } from "@/lib/select";
 import { formatClock, formatDay, sayClock, toLocalInput } from "@/lib/time";
-import { cn, plural } from "@/lib/utils";
+import { cn, plural, inText } from "@/lib/utils";
 import { getSnapshot } from "@/server/public";
 import type { MatchView } from "@/server/views";
 import { sports } from "@/sports";
@@ -179,7 +179,7 @@ function Row({ match, timezone }: { match: MatchView; timezone: string }) {
             : plural(match.field.length, sports[match.sport].entryNoun)}
         </span>
         <span className="block text-sm text-muted-foreground">
-          {match.competition}, {match.label.toLowerCase()}
+          {match.competition}, {inText(match.label)}
           {match.venue && <span className="sm:hidden">, {match.venue}</span>}
         </span>
       </span>

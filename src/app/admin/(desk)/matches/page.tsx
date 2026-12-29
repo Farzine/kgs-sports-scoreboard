@@ -8,7 +8,7 @@ import { Empty } from "@/components/site/section";
 import { MatchState } from "@/components/sports/match-card";
 import { bySchedule, isBye, liveMatches, recentMatches } from "@/lib/select";
 import { idSchema } from "@/lib/schemas";
-import { cn } from "@/lib/utils";
+import { cn, inText } from "@/lib/utils";
 import { matchHistory } from "@/server/audit";
 import type { MatchView } from "@/server/views";
 import { getDesk } from "@/server/workspace";
@@ -182,8 +182,7 @@ export default async function MatchesPage({
                         </span>
                         <span className="block truncate text-sm text-muted-foreground">
                           {match.competition}
-                          {match.sides.length > 0 &&
-                            `, ${match.label.toLowerCase()}`}
+                          {match.sides.length > 0 && `, ${inText(match.label)}`}
                           {match.venue && `, ${match.venue}`}
                         </span>
                       </span>

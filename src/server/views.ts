@@ -8,7 +8,12 @@ import {
   type Sport,
 } from "@/sports";
 import { computeRound, type RoundTable } from "@/tournament/field";
-import { knockoutRounds, matchLabel, sourceLabel } from "@/tournament/labels";
+import {
+  knockoutRounds,
+  matchLabel,
+  roundLabel,
+  sourceLabel,
+} from "@/tournament/labels";
 import { computePlacements, type Placement } from "@/tournament/placements";
 import { reconcile, settledTies, type Tie } from "@/tournament/reconcile";
 import { computeStandings, type StandingRow } from "@/tournament/standings";
@@ -215,11 +220,7 @@ export function buildCompetition(
       competitionId: id,
       sport: doc.sport,
       competition: doc.name,
-      label:
-        match.stage === "round" &&
-        doc.structure.heatSize + doc.structure.runs > 1
-          ? `${label}, heat ${match.position}`
-          : label,
+      label: match.stage === "round" ? roundLabel(row, data.structure) : label,
       stage: match.stage,
       round: match.round,
       group: match.group,
@@ -281,7 +282,10 @@ export function buildCompetition(
     });
   const groups = Map.groupBy(
     // Groups can be arranged before the draw, which is not public yet.
-    entries.filter((entry) => entry.group && raw.length),
+    // The groups of ranked rounds are in `rounds`.
+    entries.filter(
+      (entry) => entry.group && raw.length && doc.format !== "rounds",
+    ),
     (entry) => entry.group!,
   );
   for (const [group, members] of [...groups].sort(([x], [y]) =>

@@ -60,6 +60,7 @@ const PAGES: [string, string][] = [
     "/sports/chess?competition=chess-blitz-cup&view=bracket",
   ],
   ["nfs-leaderboard", "/sports/nfs?view=standings"],
+  ["nfs-groups", "/sports/nfs?competition=nfs-group-cup&view=standings"],
   ["darts-scoreboard", "/sports/darts?competition=darts-knockdown"],
   ["schedule", "/schedule"],
   ["champions", "/champions"],

@@ -7,6 +7,7 @@ import { Bracket } from "@/components/sports/bracket";
 import { MatchCard } from "@/components/sports/match-card";
 import { Podium } from "@/components/sports/podium";
 import { RoundTable } from "@/components/sports/round-table";
+import { RoundTables } from "@/components/sports/tables";
 import { Scoreboard } from "@/components/sports/scoreboard";
 import { StandingsTable } from "@/components/sports/standings-table";
 import {
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { getSnapshot, type Snapshot } from "@/server/public";
 import type { CompetitionView, MatchView } from "@/server/views";
 import { sports, type Sport } from "@/sports";
+import { groupTables } from "@/tournament/field";
 import { Fit } from "./fit";
 import { Rotator, type Scene } from "./rotator";
 
@@ -104,7 +106,20 @@ function tableScenes(competition: CompetitionView, timezone: string) {
   const scenes: Omit<Scene, "sport">[] = [];
   const knockout = matches.filter((match) => match.stage === "knockout");
   const round = competition.rounds.at(-1);
-  if (round) {
+  if (round?.rows[0]?.group)
+    for (const [index, tables] of chunk(groupTables(round), 6).entries())
+      scenes.push({
+        key: `round:${id}:${index}`,
+        title: `${name}: round ${round.round}`,
+        content: (
+          <RoundTables
+            competition={competition}
+            tables={tables}
+            className={tables.length > 4 ? "grid-cols-3" : "grid-cols-2"}
+          />
+        ),
+      });
+  else if (round) {
     const entered = new Set(
       matches
         .filter(

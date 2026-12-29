@@ -1,8 +1,10 @@
 import { fieldEngine } from "@/sports";
 import {
+  groupCut,
   newMatch,
   type CompetitionData,
   type EntryData,
+  type GroupCut,
   type MatchData,
   type SideSlot,
   type Source,
@@ -307,34 +309,82 @@ export function buildDoubleElimination(slots: Source[]): MatchData[] {
 
 const isByeSource = (source: Source) => source.type === "bye";
 
+/** One match for each heat and run. Heats of a group carry its letter. */
+function fieldMatches(
+  competition: CompetitionData,
+  heats: string[][],
+  round: number,
+  grouped: boolean,
+): MatchData[] {
+  const engine = fieldEngine(competition.sport);
+  return Array.from({ length: competition.structure.runs }, (_, run) =>
+    heats.map((entryIds, heat) =>
+      newMatch({
+        key: `RD-R${round}-H${heat + 1}-T${run + 1}`,
+        stage: "round",
+        round,
+        group: grouped ? groupName(heat) : null,
+        position: run * heats.length + heat + 1,
+        field: entryIds.map((entryId) => ({
+          entryId,
+          data: engine.empty(competition.rules),
+          version: 0,
+        })),
+      }),
+    ),
+  ).flat();
+}
+
 /** Heats for one ranked round. Every run repeats all heats. */
 export function buildHeats(
   competition: CompetitionData,
   entryIds: string[],
   round: number,
-): MatchData[] {
-  const { heatSize, runs } = competition.structure;
-  const engine = fieldEngine(competition.sport);
-  const heats = heatSize ? Math.ceil(entryIds.length / heatSize) : 1;
-  const matches: MatchData[] = [];
-  for (let run = 1; run <= runs; run++)
-    for (let heat = 1; heat <= heats; heat++)
-      matches.push(
-        newMatch({
-          key: `RD-R${round}-H${heat}-T${run}`,
-          stage: "round",
-          round,
-          position: (run - 1) * heats + heat,
-          field: entryIds
-            .filter((_, index) => index % heats === heat - 1)
-            .map((entryId) => ({
-              entryId,
-              data: engine.empty(competition.rules),
-              version: 0,
-            })),
-        }),
-      );
-  return matches;
+) {
+  const { heatSize } = competition.structure;
+  const count = heatSize ? Math.ceil(entryIds.length / heatSize) : 1;
+  const heats = Array.from({ length: count }, (_, heat) =>
+    entryIds.filter((_, index) => index % count === heat),
+  );
+  return fieldMatches(competition, heats, round, false);
+}
+
+/** The groups of one round. A single group is the final and has no letter. */
+export const buildGroupHeats = (
+  competition: CompetitionData,
+  groups: string[][],
+  round: number,
+) => fieldMatches(competition, groups, round, groups.length > 1);
+
+/**
+ * Spreads everyone who got through over the groups of the next round: winners
+ * first, evenly, and away from those they have just met. There are fewer groups
+ * than planned when so many dropped out that these would put nobody out.
+ */
+export function nextGroups(
+  { groups, through }: Pick<GroupCut, "groups" | "through">,
+  round: number,
+  qualified: { entryId: string; group: string | null; rank: number }[],
+) {
+  const { length } = qualified;
+  const planned = groups[round - 1] ?? 1;
+  const count =
+    length >= planned * 2 && length > planned * through
+      ? planned
+      : Math.max(1, Math.min(planned, Math.floor(length / (through + 1))));
+  const next = Array.from({ length: count }, (): typeof qualified => []);
+  for (const row of qualified.toSorted((x, y) => x.rank - y.rank)) {
+    const met = (members: typeof qualified) =>
+      members.filter(({ group }) => group === row.group).length;
+    next
+      .reduce((x, y) =>
+        y.length < x.length || (y.length === x.length && met(y) < met(x))
+          ? y
+          : x,
+      )
+      .push(row);
+  }
+  return next.map((members) => members.map(({ entryId }) => entryId));
 }
 
 /** Every match that can be known before play starts. */
@@ -375,8 +425,17 @@ export function drawCompetition(
         );
       return { matches, groups };
     }
-    case "rounds":
+    case "rounds": {
+      const cut = groupCut(competition);
+      if (cut) {
+        const groups = arrangedGroups(entries, cut.groups[0]!);
+        return {
+          matches: buildGroupHeats(competition, [...groups.values()], 1),
+          groups,
+        };
+      }
       return { matches: buildHeats(competition, ids, 1), groups: none };
+    }
     case "swiss":
       // The first round is paired by reconcile(), like every later round.
       return { matches: [], groups: none };
@@ -410,6 +469,17 @@ export function drawProblem(
 ): string | null {
   const count = entries.length;
   if (count < 2) return "Add at least two entries before making the draw.";
+  const cut = groupCut({ format, structure });
+  if (cut) {
+    const [groupCount, places] = [cut.groups[0]!, cut.groups[0]! * cut.size];
+    if (count > places)
+      return `${count} players are too many for ${groupCount} groups of ${cut.size}. Remove some, or change the groups in the settings.`;
+    for (const [group, { length }] of arrangedGroups(entries, groupCount)) {
+      if (length < 2) return `Group ${group} needs at least two players.`;
+      if (length > cut.size)
+        return `Group ${group} has ${length} players. At most ${cut.size} can play in it.`;
+    }
+  }
   if (format === "groups_knockout") {
     if (count < structure.groupCount * 2)
       return `${count} entries are not enough for ${structure.groupCount} groups. Each group needs at least two.`;

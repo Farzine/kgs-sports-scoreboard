@@ -1,10 +1,11 @@
 import { cn } from "@/lib/utils";
 import type { CompetitionView } from "@/server/views";
 import { sports } from "@/sports";
+import { groupTables, type RoundTable as Table } from "@/tournament/field";
 import { RoundTable } from "./round-table";
 import { StandingsTable } from "./standings-table";
 
-const enteredIn = (competition: CompetitionView, round: number) =>
+export const enteredIn = (competition: CompetitionView, round: number) =>
   new Set(
     competition.matches
       .filter((match) => match.stage === "round" && match.round === round)
@@ -12,6 +13,37 @@ const enteredIn = (competition: CompetitionView, round: number) =>
       .filter((slot) => slot.entered)
       .map((slot) => slot.entryId),
   );
+
+/** One round: a single ranking, or one for each group. */
+export function RoundTables({
+  competition,
+  tables,
+  className,
+}: {
+  competition: CompetitionView;
+  tables: ReturnType<typeof groupTables>;
+  className?: string;
+}) {
+  return (
+    <div className={cn("grid grid-cols-1 items-start gap-6", className)}>
+      {tables.map((table) => (
+        <section key={table.group}>
+          {table.group && (
+            <h4 className="mb-2 font-semibold">Group {table.group}</h4>
+          )}
+          <RoundTable
+            table={table}
+            entries={competition.entries}
+            sport={competition.sport}
+            entered={enteredIn(competition, table.round)}
+          />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+const isGrouped = (table: Table) => Boolean(table.rows[0]?.group);
 
 export function Rounds({
   competition,
@@ -26,23 +58,25 @@ export function Rounds({
   return (
     <div
       className={cn(
-        "grid items-start gap-8",
+        "grid grid-cols-1 items-start gap-8",
         list.length > 1 && "lg:grid-cols-2",
       )}
     >
       {list.toReversed().map((table) => (
-        <section key={table.round}>
+        <section
+          key={table.round}
+          className={cn(isGrouped(table) && "lg:col-span-full")}
+        >
           <h3 className="mb-3 flex items-baseline justify-between text-lg">
             {table.final ? "Final round" : `Round ${table.round}`}
             <span className="text-sm font-normal text-muted-foreground">
               {table.complete ? "Closed" : "In progress"}
             </span>
           </h3>
-          <RoundTable
-            table={table}
-            entries={competition.entries}
-            sport={competition.sport}
-            entered={enteredIn(competition, table.round)}
+          <RoundTables
+            competition={competition}
+            tables={groupTables(table)}
+            className={cn(isGrouped(table) && "sm:grid-cols-2 xl:grid-cols-3")}
           />
         </section>
       ))}

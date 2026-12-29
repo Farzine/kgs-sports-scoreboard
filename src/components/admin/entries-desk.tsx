@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff, Shuffle, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Shuffle, Trash2, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -17,8 +17,10 @@ import {
 } from "@/app/admin/actions";
 import { Empty } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { cn, plural } from "@/lib/utils";
+import { groupName } from "@/tournament/draw";
 import type { EntryView } from "@/server/views";
 import { GroupBoard } from "./group-board";
 import { OrderList } from "./order-list";
@@ -76,6 +78,7 @@ export function EntriesDesk({
   groups,
   qualifiers,
   autoGroups,
+  size,
 }: {
   competition: Target;
   kind: "solo" | "pair" | "team";
@@ -89,6 +92,8 @@ export function EntriesDesk({
   qualifiers: number;
   /** The number of groups follows the number of entries. */
   autoGroups: boolean;
+  /** Most players in a group, when each group is filled by hand. */
+  size?: number;
 }) {
   const { run, pending } = useRun();
   const { id: competitionId } = competition;
@@ -106,7 +111,7 @@ export function EntriesDesk({
       },
       success: "The draw is made and every match has a time",
     });
-  const board = groups && entries.length > 0;
+  const board = groups && (entries.length > 0 || size !== undefined);
   const desk = (
     <div className="grid items-start gap-8 lg:grid-cols-2">
       <section>
@@ -178,24 +183,26 @@ export function EntriesDesk({
           </div>
         </div>
       </section>
-      <section>
-        <h2 className="mb-3 text-xl">
-          {kind === "solo"
-            ? "Add players"
-            : kind === "pair"
-              ? "Add a pair"
-              : "Add a team"}
-        </h2>
-        {kind === "pair" ? (
-          <AddPair competitionId={competitionId} people={people} />
-        ) : (
-          <AddPeople
-            competitionId={competitionId}
-            people={people}
-            team={kind === "team"}
-          />
-        )}
-      </section>
+      {size === undefined && (
+        <section>
+          <h2 className="mb-3 text-xl">
+            {kind === "solo"
+              ? "Add players"
+              : kind === "pair"
+                ? "Add a pair"
+                : "Add a team"}
+          </h2>
+          {kind === "pair" ? (
+            <AddPair competitionId={competitionId} people={people} />
+          ) : (
+            <AddPeople
+              competitionId={competitionId}
+              people={people}
+              team={kind === "team"}
+            />
+          )}
+        </section>
+      )}
     </div>
   );
   if (!board) return desk;
@@ -210,8 +217,67 @@ export function EntriesDesk({
         qualifiers={qualifiers}
         auto={autoGroups}
         drawn={false}
+        size={size}
+        title={size ? "Round 1 groups" : undefined}
+        add={
+          size
+            ? (group) => (
+                <AddToGroup
+                  competitionId={competitionId}
+                  people={people}
+                  group={group}
+                  room={size - groups[group]!.length}
+                />
+              )
+            : undefined
+        }
       />
       {desk}
+    </div>
+  );
+}
+
+/** Opens the list of participants for one group. */
+function AddToGroup({
+  competitionId,
+  people,
+  group,
+  room,
+}: {
+  competitionId: string;
+  people: Person[];
+  group: number;
+  room: number;
+}) {
+  const [open, setOpen] = useState(false);
+  if (room <= 0) return null;
+  const name = `group ${groupName(group)}`;
+  return (
+    <div className="border-t border-border p-2">
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Add players to ${name}`}
+        description={`Choose up to ${room}. Players of other groups are not in the list.`}
+        trigger={
+          <Button
+            variant="ghost"
+            className="w-full"
+            aria-label={`Add players to ${name}`}
+          >
+            <UserPlus aria-hidden /> Add players
+          </Button>
+        }
+      >
+        <AddPeople
+          competitionId={competitionId}
+          people={people}
+          team={false}
+          group={group}
+          room={room}
+          onAdded={() => setOpen(false)}
+        />
+      </Dialog>
     </div>
   );
 }
@@ -221,10 +287,18 @@ function AddPeople({
   competitionId,
   people,
   team,
+  group,
+  room = Infinity,
+  onAdded,
 }: {
   competitionId: string;
   people: Person[];
   team: boolean;
+  /** Everyone goes into this group. */
+  group?: number;
+  /** How many can be chosen at most. */
+  room?: number;
+  onAdded?: () => void;
 }) {
   const { run, pending } = useRun();
   const [label, setLabel] = useState("");
@@ -252,7 +326,9 @@ function AddPeople({
         const entry = { competitionId, participantIds: ids };
         const result = await run<unknown>(
           () =>
-            team ? addTeamAction({ ...entry, label }) : addEntriesAction(entry),
+            team
+              ? addTeamAction({ ...entry, label })
+              : addEntriesAction({ ...entry, group }),
           {
             success: team
               ? `${label} added`
@@ -262,6 +338,7 @@ function AddPeople({
         if (!result?.ok) return;
         setChosen([]);
         setLabel("");
+        onAdded?.();
       }}
     >
       {team && (
@@ -287,20 +364,30 @@ function AddPeople({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <Button
-          variant="secondary"
-          onClick={() =>
-            setChosen(
-              all
-                ? ids.filter((id) => !found.some((person) => person.id === id))
-                : [...new Set([...ids, ...found.map((person) => person.id)])],
-            )
-          }
-        >
-          {all && found.length ? "Clear" : "Select all"}
-        </Button>
+        {room === Infinity && (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              setChosen(
+                all
+                  ? ids.filter(
+                      (id) => !found.some((person) => person.id === id),
+                    )
+                  : [...new Set([...ids, ...found.map((person) => person.id)])],
+              )
+            }
+          >
+            {all && found.length ? "Clear" : "Select all"}
+          </Button>
+        )}
       </div>
-      <ul className="max-h-[26rem] divide-y divide-border overflow-y-auto rounded-lg border border-border">
+      <ul
+        className={cn(
+          "max-h-[26rem] divide-y divide-border overflow-y-auto rounded-lg border border-border",
+          // The button below stays in sight in a dialog.
+          onAdded && "max-h-[40dvh]",
+        )}
+      >
         {found.map((person) => (
           <li key={person.id}>
             <Checkbox
@@ -308,6 +395,7 @@ function AddPeople({
               label={person.name}
               hint={person.department}
               checked={ids.includes(person.id)}
+              disabled={ids.length >= room && !ids.includes(person.id)}
               onChange={(event) =>
                 setChosen(
                   event.target.checked
@@ -323,7 +411,7 @@ function AddPeople({
         type="submit"
         className="mt-3 w-full"
         pending={pending}
-        disabled={!ids.length}
+        disabled={!ids.length || ids.length > room}
       >
         {team
           ? `Add team with ${plural(ids.length, "player")}`

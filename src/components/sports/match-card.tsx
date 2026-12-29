@@ -67,7 +67,7 @@ export function MatchState({
   if (match.status === "completed")
     return <span className="text-sm text-muted-foreground">Finished</span>;
   return (
-    <span className="score text-base font-medium text-muted-foreground">
+    <span className="shrink-0 score text-base font-medium whitespace-nowrap text-muted-foreground">
       {match.scheduledAt ? formatClock(match.scheduledAt, timezone) : "Soon"}
     </span>
   );
@@ -136,7 +136,7 @@ function FieldRows({ match }: { match: MatchView }) {
         ))}
         <li className="mt-2 text-sm text-muted-foreground">
           {match.status === "completed"
-            ? `${plural(match.field.length, "player")} in this round`
+            ? `${plural(match.field.length, "player")} in this ${match.group ? "group" : "round"}`
             : `${entered} of ${match.field.length} results in`}
         </li>
       </ol>

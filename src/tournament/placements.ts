@@ -66,17 +66,21 @@ export function computePlacements(
         if (table.openTies.length) return incomplete;
         const offset = placed.size;
         const rest = table.rows.filter((row) => !placed.has(row.entryId));
-        const before = table.rows.length - rest.length;
         for (const row of rest) {
           placed.add(row.entryId);
           if (row.absent && round === 1) continue;
           placements.push({
             entryId: row.entryId,
-            place: offset + row.rank - before,
+            // Behind everyone who got further and did better in this round.
+            place:
+              offset + 1 + rest.filter((other) => other.rank < row.rank).length,
           });
         }
       }
-      return { complete: true, placements };
+      return {
+        complete: true,
+        placements: placements.sort((x, y) => x.place - y.place),
+      };
     }
 
     case "knockout":

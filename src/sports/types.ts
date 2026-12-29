@@ -123,6 +123,11 @@ export interface SportModule<Rules = Any, Score = Any, Entry = Any> {
   formats: readonly [Format, ...Format[]];
   /** Its knockout can also be played as a double elimination. */
   doubleElimination?: true;
+  /**
+   * Ranked rounds can be driven in groups. These are the groups before the
+   * final, the size of the first ones and how many go through from each.
+   */
+  groupRounds?: { groups: number[]; size: number; through: number };
   tiebreakers: readonly Tiebreaker[];
   points: { win: number; draw: number; loss: number };
   rulesSchema: z.ZodType<Rules>;

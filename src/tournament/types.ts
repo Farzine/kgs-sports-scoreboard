@@ -8,6 +8,43 @@ import {
   type Sport,
 } from "@/sports";
 
+/** Ranked rounds in groups. The best of each group go to the next round. */
+const groupCutSchema = z
+  .object({
+    mode: z.literal("groups"),
+    /** Groups in each round. The final, with everyone left, comes after. */
+    groups: z.array(z.number().int().min(2).max(16)).min(1).max(5),
+    /** Most entries in a group of the first round. */
+    size: z.number().int().min(2).max(100),
+    /** How many of each group go through. */
+    through: z.number().int().min(1).max(50),
+  })
+  .superRefine((cut, context) => {
+    const refuse = (path: (string | number)[], message: string) =>
+      context.addIssue({ code: "custom", path, message });
+    if (cut.size <= cut.through)
+      refuse(["size"], "A group needs more players than go through.");
+    for (const [index, { count, most }] of groupPlan(cut).entries())
+      if (count > most)
+        refuse(
+          ["groups", index],
+          `Too few players are left for ${count} groups in round ${index + 1}.`,
+        );
+  });
+export type GroupCut = z.infer<typeof groupCutSchema>;
+
+/** What every round before the final looks like when all groups are full. */
+export const groupPlan = ({ groups, size, through }: Omit<GroupCut, "mode">) =>
+  groups.map((count, index) => {
+    const players = index ? groups[index - 1]! * through : count * size;
+    return {
+      count,
+      players,
+      /** With more groups than this, nobody would be out in some of them. */
+      most: index ? Math.floor(players / (through + 1)) : 16,
+    };
+  });
+
 export const structureSchema = z.object({
   /** Groups and round robin. */
   groupCount: z.number().int().min(1).max(16),
@@ -39,6 +76,7 @@ export const structureSchema = z.object({
       mode: z.literal("count"),
       value: z.number().int().min(1).max(500),
     }),
+    groupCutSchema,
   ]),
   /** When this many or fewer remain, their round is the final. */
   finalSize: z.number().int().min(2).max(100),
@@ -80,6 +118,13 @@ export interface CompetitionData {
   structure: Structure;
   tieDecisions: TieDecisions;
 }
+
+/** The settings of ranked rounds in groups, or null for any other format. */
+export const groupCut = ({
+  format,
+  structure: { cut },
+}: Pick<CompetitionData, "format" | "structure">) =>
+  format === "rounds" && cut.mode === "groups" ? cut : null;
 
 /**
  * Orders set by an organiser when every tie-break is level, by table. Each one

@@ -22,7 +22,7 @@ const competition = (more: Partial<CompetitionView>) =>
     rounds: [],
     placements: [],
     knockoutRounds: 0,
-    structure: { swissRounds: 5 },
+    structure: { swissRounds: 5, cut: { mode: "none" } },
     ...more,
   }) as unknown as CompetitionView;
 const show = (item: CompetitionView) =>
@@ -94,6 +94,23 @@ describe("steps", () => {
       matches: [match({ stage: "round", status: "live" })],
     });
     expect(show(item)).toEqual(["Round 1: now", "Final: next"]);
+  });
+
+  it("shows every round when groups lead to the final", () => {
+    const item = competition({
+      format: "rounds",
+      rounds: [{ round: 1, final: false }] as CompetitionView["rounds"],
+      structure: {
+        cut: { mode: "groups", groups: [6, 4, 2], size: 4, through: 2 },
+      } as CompetitionView["structure"],
+      matches: [match({ stage: "round", status: "live" })],
+    });
+    expect(show(item)).toEqual([
+      "Round 1: now",
+      "Round 2: next",
+      "Round 3: next",
+      "Final: next",
+    ]);
   });
 
   it("counts instead of listing many rounds", () => {

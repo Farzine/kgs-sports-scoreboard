@@ -7,6 +7,7 @@ import { bySchedule, isBye } from "@/lib/select";
 import { toLocalInput } from "@/lib/time";
 import { getDesk } from "@/server/workspace";
 import { findConflicts, type Booking } from "@/tournament/conflicts";
+import { inText } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Schedule" };
 
@@ -180,7 +181,7 @@ export default async function SchedulePage({
                   title,
                   detail: [
                     match.competition,
-                    match.sides.length > 0 && match.label.toLowerCase(),
+                    match.sides.length > 0 && inText(match.label),
                     match.note,
                   ]
                     .filter(Boolean)

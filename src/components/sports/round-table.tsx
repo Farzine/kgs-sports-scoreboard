@@ -88,7 +88,7 @@ export function RoundTable({
                 )}
               </span>
               {done && row.valid && gap(row.primary) && (
-                <span className="score text-base font-medium text-muted-foreground">
+                <span className="score text-base font-medium text-muted-foreground max-[22rem]:hidden">
                   {gap(row.primary)}
                 </span>
               )}
@@ -107,7 +107,7 @@ export function RoundTable({
             {table.cut > 0 && index === lastIn - 1 && (
               <p className="border-y border-dashed border-primary/60 bg-secondary px-4 py-1.5 text-sm font-medium text-primary">
                 {table.complete
-                  ? `${plural(lastIn, "player")} through to round ${table.round + 1}`
+                  ? `${plural(lastIn, "player")} through to ${row.group ? "the next round" : `round ${table.round + 1}`}`
                   : `Top ${table.cut} go through`}
               </p>
             )}

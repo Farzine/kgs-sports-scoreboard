@@ -517,6 +517,30 @@ async function main() {
     });
   }
 
+  // Need for Speed in groups: six in round 1, then four, two and the final.
+  const cup = await competition("nfs", "rounds", "NFS group cup", {
+    players: pick(24, 4),
+    structure: {
+      cut: { mode: "groups", ...sports.nfs.groupRounds! },
+      cutTies: "decider",
+    },
+    venue: "Racing corner",
+    venues: ["Rig 2", "Rig 3"],
+    minutes: 10,
+    startedAgo: 40,
+  });
+  for (const { key } of await rows(cup)) {
+    await enter(
+      (await rows(cup)).find((row) => row.key === key)!,
+      () => run(97_000),
+    );
+    await close(cup, key);
+  }
+  await settleTies(cup);
+  const [opener] = (await rows(cup)).filter((match) => match.round === 2);
+  await enter(opener!, () => run(96_000));
+  await close(cup, opener!.key);
+
   const featured = await Events.exists({ featured: true });
   if (!featured) await featureEvent(organiser, { eventId });
   console.log(

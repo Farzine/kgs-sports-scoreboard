@@ -18,6 +18,7 @@ Read this first. Update it at the end of every milestone.
 | 10  | Real sport colours, new kite, navigation, motion, speed     | Done  |
 | 11  | 2026 match ball, kite with its flyer, champions, AM and PM  | Done  |
 | 12  | Groups by drag and drop, double elimination, chess groups   | Done  |
+| 13  | Need for Speed in groups: 6, 4, 2, then a final of four     | Done  |
 
 ## Where things are
 
@@ -41,11 +42,12 @@ Read this first. Update it at the end of every milestone.
 - A participant has no team. The user asked for that on 29 December 2026, because one person can be in several teams. A team is an entry of a competition with a name and its players. The collection `teams` is only read, to name entries from before.
 - Decided by the user on 29 December 2026 for table tennis, FIFA and chess: everyone who gets through the groups starts in the upper bracket, and match 2 of the final is skipped when the upper player wins match 1. Need for Speed and darts keep single elimination.
 - The user asked on 29 December 2026 for automatic matches and times, with changes by an organiser on top. `src/server/schedule.ts` plans every new match. Making the draw stays a click, because it closes the entries.
+- The user asked on 29 December 2026 for Need for Speed in groups: 6 groups of up to 4, filled by hand, then 4, then 2, then a final of 4, with the best 2 of each group going on. It is the cut `groups` of the format `rounds`, only for sports with `groupRounds`. `nextGroups()` fills later rounds, `arrangeGroups()` with `round` changes them.
 - Groups are arranged in `group-board.tsx` and saved by `arrangeGroups()`, before the draw and after it until the first score. Groups that are not drawn yet are not public.
 - `data/kite-games-studio-team.csv` lists the 84 people from the "Our Team" tabs of kitegamesstudio.com on 29 December 2026, in the format of the import. The tab is the department. Capitals and spaces were tidied, spellings were not touched.
 - The key for OpenRouter is called `OPENROUTE_API_KEY`, without an R at the end of the first word. The user chose the name. Without it the import works as before and says that the AI is off.
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
-- Work happens on the branch `kite-championship`. Milestones 9 and 10 are on `ui-issues`, milestone 11 on `version-3`. `main` still holds only the first commit. Commit and push when the user asks.
+- `main` holds everything up to milestone 12, merged from `version-3` on 29 December 2026. Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
 - The demo draw is the same every time. Browser tests rely on some of its matches. A change to `scripts/seed-demo.ts` or to the draws can change who plays whom.
 - An organiser's order for a tie counts only for exactly the players it was made for (`tieDecisions`).
@@ -54,7 +56,7 @@ Read this first. Update it at the end of every milestone.
 
 ## Open points
 
-- Merging `kite-championship` into `main` and deploying are up to the user.
+- Deploying is up to the user.
 - On 22 December 2026 a test run of `admin:create` added a super admin `setup-check@example.com` to the remote database that `.env.local` pointed to at that time. Its password is lost, so nobody can sign in with it. It should be removed when the user agrees.
 - The AI correction of CSV files has not been tried with the real service yet, only with made-up answers. Only the user has the key.
 - An address without a database name puts the data in a database called `test`. The user was told and may have fixed it since.
