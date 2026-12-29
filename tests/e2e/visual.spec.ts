@@ -55,6 +55,10 @@ const PAGES: [string, string][] = [
   ["competition", "/sports/fifa?competition=fifa-singles"],
   ["fifa-bracket", "/sports/fifa?competition=fifa-singles&view=bracket"],
   ["chess-standings", "/sports/chess?view=standings"],
+  [
+    "double-elimination",
+    "/sports/chess?competition=chess-blitz-cup&view=bracket",
+  ],
   ["nfs-leaderboard", "/sports/nfs?view=standings"],
   ["darts-scoreboard", "/sports/darts?competition=darts-knockdown"],
   ["schedule", "/schedule"],

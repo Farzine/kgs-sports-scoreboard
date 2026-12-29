@@ -4,6 +4,7 @@ import { leader, placed, steps, stillIn } from "./progress";
 
 const match = (more: Partial<MatchView>) =>
   ({
+    key: "",
     stage: "knockout",
     round: 1,
     status: "completed",
@@ -154,6 +155,30 @@ describe("stillIn", () => {
     const item = cup("live");
     item.matches[0]!.status = "live";
     expect(stillIn(item)).toBeNull();
+  });
+});
+
+describe("a double elimination", () => {
+  const double = (final: Partial<MatchView>) =>
+    competition({
+      matches: [
+        match({ key: "KO-U1-M1", sides: sides("Ann", "Bob"), winner: "a" }),
+        match({ key: "KO-U1-M2", sides: sides("Cem", "Dee"), winner: "a" }),
+        match({ key: "KO-L1-M1", sides: sides("Bob", "Dee"), winner: "b" }),
+        match({ key: "KO-F1", status: "scheduled", ...final }),
+      ],
+    });
+
+  it("has a step for each bracket and the final", () => {
+    expect(show(double({}))).toEqual([
+      "Upper bracket: done",
+      "Lower bracket: done",
+      "Final: now",
+    ]);
+  });
+
+  it("keeps everyone in who has lost only once", () => {
+    expect(stillIn(double({}))).toEqual(["Ann", "Cem", "Dee"]);
   });
 });
 

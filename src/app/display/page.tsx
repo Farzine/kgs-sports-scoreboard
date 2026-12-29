@@ -16,6 +16,7 @@ import {
   recentMatches,
 } from "@/lib/select";
 import { formatDay } from "@/lib/time";
+import { isDouble } from "@/lib/progress";
 import { cn } from "@/lib/utils";
 import { getSnapshot, type Snapshot } from "@/server/public";
 import type { CompetitionView, MatchView } from "@/server/views";
@@ -151,6 +152,15 @@ function tableScenes(competition: CompetitionView, timezone: string) {
               />
             ))}
           </div>
+        ),
+      });
+  else if (isDouble(knockout))
+    for (const only of ["upper", "lower"] as const)
+      scenes.push({
+        key: `bracket:${id}:${only}`,
+        title: `${name}: ${only === "upper" ? "upper bracket" : "lower bracket and final"}`,
+        content: (
+          <Bracket competition={competition} timezone={timezone} only={only} />
         ),
       });
   else

@@ -94,7 +94,16 @@ export default async function SchedulePage({
                 start:
                   toLocalInput(item.startsAt, event.timezone) ||
                   `${event.date}T10:00`,
-                venue: item.venue,
+                venue:
+                  [
+                    ...new Set(
+                      item.matches.flatMap((match) => match.venue || []),
+                    ),
+                  ]
+                    .sort((x, y) =>
+                      x.localeCompare(y, undefined, { numeric: true }),
+                    )
+                    .join(", ") || item.venue,
                 entries:
                   item.format === "rounds"
                     ? []

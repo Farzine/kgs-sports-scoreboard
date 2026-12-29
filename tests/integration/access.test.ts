@@ -243,7 +243,7 @@ describe("Permissions", () => {
       department: "",
       email: "private@example.com",
       imageUrl: "",
-      teamId: "",
+      designation: "",
       status: "registered" as const,
     };
     await createParticipant(admin, { eventId, ...person });
@@ -319,7 +319,7 @@ describe("Public data", () => {
       department: "QA",
       email: "private@example.com",
       imageUrl: "",
-      teamId: null,
+      designation: "",
       status: "confirmed",
     });
     const cup = await newCompetition(eventId, "fifa", "knockout", 4);
@@ -457,14 +457,15 @@ describe("Public data", () => {
 });
 
 describe("Participants", () => {
-  it("imports a CSV file, adds teams and explains skipped lines", async () => {
+  it("imports a CSV file and explains skipped lines", async () => {
     const eventId = await newEvent();
     const result = await importParticipants(admin, {
       eventId,
       text: [
-        "Name,Department,Email,Team",
-        '"Rahman, Ayesha",iOS,ayesha@example.com,Falcons',
-        "Karim Uddin,QA,,falcons",
+        // A column the app does not know, here the team, is left out.
+        "Name,Department,Email,Designation,Team",
+        '"Rahman, Ayesha",iOS,ayesha@example.com,"Lead, iOS",Falcons',
+        "Karim Uddin,QA,,,falcons",
         "Karim Uddin,QA,,",
         "X,QA,,",
         "Nadia Islam,Web,not-an-email,",
@@ -476,15 +477,31 @@ describe("Participants", () => {
       expect.stringMatching(/^Line 5: Enter a name/),
       expect.stringMatching(/^Line 6: Enter a valid email/),
     ]);
-    const { participants, teams } = await listParticipants(admin, eventId);
-    expect(teams).toMatchObject([{ name: "Falcons", members: 2 }]);
-    expect(participants.map((person) => person.name)).toEqual([
-      "Karim Uddin",
-      "Rahman, Ayesha",
+    const { participants } = await listParticipants(admin, eventId);
+    expect(participants).toMatchObject([
+      { name: "Karim Uddin", designation: "" },
+      { name: "Rahman, Ayesha", designation: "Lead, iOS" },
     ]);
     expect(await exportParticipants(admin, eventId)).toContain(
-      '"Rahman, Ayesha",iOS,ayesha@example.com,Falcons,registered,',
+      '"Rahman, Ayesha",iOS,"Lead, iOS",ayesha@example.com,registered,',
     );
+  });
+
+  it("lists people from before there were designations", async () => {
+    const eventId = await newEvent();
+    await Participants.collection.insertOne({
+      eventId: toId(eventId),
+      name: "Early Bird",
+      department: "Web",
+      email: "",
+      imageUrl: "",
+      teamId: null,
+      status: "registered",
+    });
+    const { participants } = await listParticipants(admin, eventId);
+    expect(participants).toMatchObject([
+      { name: "Early Bird", designation: "" },
+    ]);
   });
 
   it("deletes someone only when they are in no competition", async () => {

@@ -13,6 +13,16 @@ export const sports: Record<Sport, SportModule> = {
   "table-tennis": tableTennis,
 };
 
+/** The format as people say it, e.g. "Knockout, double elimination". */
+export const formatName = (
+  format: Format,
+  { elimination }: { elimination: "single" | "double" },
+) =>
+  elimination === "double" &&
+  (format === "knockout" || format === "groups_knockout")
+    ? `${FORMAT_LABELS[format]}, double elimination`
+    : FORMAT_LABELS[format];
+
 export const FORMAT_LABELS: Record<Format, string> = {
   groups_knockout: "Groups and knockout",
   knockout: "Knockout",

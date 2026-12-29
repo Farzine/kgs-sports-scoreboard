@@ -5,9 +5,7 @@ MongoDB, defined in `src/server/models.ts`. Every document also has `_id`, and m
 ```mermaid
 erDiagram
   EVENT ||--o{ PARTICIPANT : registers
-  EVENT ||--o{ TEAM : has
   EVENT ||--o{ COMPETITION : has
-  TEAM |o--o{ PARTICIPANT : groups
   COMPETITION ||--o{ ENTRY : has
   COMPETITION ||--o{ MATCH : has
   ENTRY }o--o{ PARTICIPANT : "one, two or a team"
@@ -27,27 +25,29 @@ erDiagram
 | `display`                      | TV: `sections`, `seconds`, `message`                                    |
 | `revision`                     | Goes up with every change a spectator could see. `/api/live` returns it |
 
-## teams, participants
+## participants
 
-A participant has `name`, `department`, `email`, `imageUrl`, `teamId` and `status` (registered, confirmed, withdrawn). An email address is unique inside an event when it is set. It never leaves the admin area.
+A participant has `name`, `department`, `designation` (job title, optional), `email`, `imageUrl` and `status` (registered, confirmed, withdrawn). An email address is unique inside an event when it is set. It never leaves the admin area.
 
 ## competitions
 
-| Field                               | Meaning                                                                                                                |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `sport`, `format`, `entryKind`      | What is played and who enters: solo, pair or team                                                                      |
-| `rules`                             | Settings of the sport, checked by its engine                                                                           |
-| `structure`                         | Groups, places that go through, points, tie-breaks, Swiss rounds, cut, heats, runs                                     |
-| `tieDecisions`                      | Orders an organiser set for complete ties, as a list for every table. Each order counts only for exactly those entries |
-| `status`                            | setup (no draw), ready, live, completed (results confirmed)                                                            |
-| `published`                         | Visible to the public                                                                                                  |
-| `placements`, `confirmedAt`         | The final order. Filled only by confirming the results                                                                 |
-| `matchMinutes`, `startsAt`, `venue` | Used to plan the schedule                                                                                              |
-| `revision`, `lockedUntil`           | Keep simultaneous changes apart                                                                                        |
+| Field                               | Meaning                                                                                                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sport`, `format`, `entryKind`      | What is played and who enters: solo, pair or team                                                                                                          |
+| `rules`                             | Settings of the sport, checked by its engine                                                                                                               |
+| `structure`                         | Groups, places that go through, whether their number follows the entries, single or double elimination, points, tie-breaks, Swiss rounds, cut, heats, runs |
+| `tieDecisions`                      | Orders an organiser set for complete ties, as a list for every table. Each order counts only for exactly those entries                                     |
+| `status`                            | setup (no draw), ready, live, completed (results confirmed)                                                                                                |
+| `published`                         | Visible to the public                                                                                                                                      |
+| `placements`, `confirmedAt`         | The final order. Filled only by confirming the results                                                                                                     |
+| `matchMinutes`, `startsAt`, `venue` | Used to plan the schedule                                                                                                                                  |
+| `revision`, `lockedUntil`           | Keep simultaneous changes apart                                                                                                                            |
 
 ## entries
 
-One place in a competition: `participantIds`, `teamId`, `label` (a pair's own name), `seed`, `group`. The unique index on competition and participant, for entries with `exclusive`, stops anyone from being registered twice. "The same person may enter more than once" switches `exclusive` off.
+One place in a competition: `participantIds`, `label` (the name of a team, or a pair's own name), `seed`, `group`. A team exists only in its competition, so one person can be in different teams. The unique index on competition and participant, for entries with `exclusive`, stops anyone from being registered twice. "The same person may enter more than once" switches `exclusive` off.
+
+`group` can be set before the draw, when an organiser arranges the groups. The order inside a group is the order of the seeds.
 
 ## matches
 
@@ -60,6 +60,8 @@ One place in a competition: `participantIds`, `teamId`, `label` (a pair's own na
 | `status`, `score`, `result`           | scheduled, live, completed. `result` is set only when it is final                  |
 | `scheduledAt`, `venue`, `note`        | Schedule                                                                           |
 | `version`                             | Goes up with every change, so an old form cannot overwrite a newer score           |
+
+A double elimination uses the keys `KO-U` (upper bracket), `KO-L` (lower bracket), `KO-F1` and `KO-F2` (final). `round` is the order of play over both brackets. `bracketPart()` reads the key. `KO-F2` exists only while it is needed.
 
 ### Scores by sport
 

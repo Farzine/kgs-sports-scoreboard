@@ -101,6 +101,7 @@ export const fifa: SportModule<FifaRules, FifaScore> = {
   scoredNoun: "Goals",
   minorNoun: "",
   formats: ["groups_knockout", "knockout", "round_robin"],
+  doubleElimination: true,
   tiebreakers: ["difference", "scored", "headToHead", "wins"],
   points: { win: 3, draw: 1, loss: 0 },
   rulesSchema,

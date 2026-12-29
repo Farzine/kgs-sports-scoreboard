@@ -4,7 +4,13 @@ import { z } from "zod";
 import { isField, sports } from "@/sports";
 import { competitionFields } from "@/lib/schemas";
 import { fromLocalInput } from "@/lib/time";
-import { drawCompetition, drawProblem } from "@/tournament/draw";
+import {
+  drawCompetition,
+  drawProblem,
+  groupName,
+  groupOrder,
+  suggestedGroups,
+} from "@/tournament/draw";
 import { computePlacements } from "@/tournament/placements";
 import { reconcile, settledTies } from "@/tournament/reconcile";
 import { hasProgress, sameEntries, sportSchema } from "@/tournament/types";
@@ -18,12 +24,12 @@ import {
   Events,
   Matches,
   Participants,
-  Teams,
   type CompetitionDoc,
 } from "./models";
 import { mutateCompetition, newRow, type Work } from "./mutate";
 import { authorize } from "./permissions";
 import { idSchema, matchData, toEntryData, toId } from "./records";
+import { firstStart, isOpen, planTimes, splitVenues } from "./schedule";
 import { uniqueSlug } from "./slug";
 
 export const createCompetitionSchema = z.object({
@@ -50,14 +56,18 @@ export const addPairSchema = competitionTargetSchema.extend({
   participantIds: z.array(idSchema).length(2, "Choose two people."),
   label: z.string().trim().max(60),
 });
-export const addTeamSchema = competitionTargetSchema.extend({
-  teamId: idSchema,
+export const addTeamSchema = addEntriesSchema.extend({
+  label: z.string().trim().min(2, "Enter a name for the team.").max(60),
 });
 export const removeEntrySchema = competitionTargetSchema.extend({
   entryId: idSchema,
 });
 export const seedOrderSchema = competitionTargetSchema.extend({
   entryIds: z.array(idSchema).max(500),
+});
+export const arrangeGroupsSchema = competitionTargetSchema.extend({
+  /** Everyone in their group, in order. The first list is group A. */
+  groups: z.array(z.array(idSchema).max(500)).min(1).max(16),
 });
 export const drawSchema = competitionTargetSchema.extend({
   method: z.enum(["random", "seeded"]),
@@ -92,11 +102,17 @@ function checkFormat({
   sport,
   format,
   entryKind,
-}: Pick<CompetitionDoc, "sport" | "format" | "entryKind">) {
+  structure,
+}: Pick<CompetitionDoc, "sport" | "format" | "entryKind" | "structure">) {
   if (!sports[sport].formats.includes(format))
     throw new AppError(
       "invalid",
       `${sports[sport].name} cannot be played in this format.`,
+    );
+  if (structure.elimination === "double" && !sports[sport].doubleElimination)
+    throw new AppError(
+      "invalid",
+      `${sports[sport].name} has no double elimination.`,
     );
   if (isField(format) && entryKind !== "solo")
     throw new AppError("invalid", "Ranked rounds are played individually.");
@@ -159,12 +175,19 @@ export async function updateCompetition(
     const { competition } = work;
     const rules = parseRules(competition.sport, input.rules);
     checkFormat({ ...input, sport: competition.sport });
+    if (input.structure.autoGroups)
+      input.structure.groupCount = work.matches.length
+        ? work.data.structure.groupCount
+        : suggestedGroups(
+            work.entries.length,
+            input.structure.qualifiersPerGroup,
+          );
     const same = (x: unknown, y: unknown) =>
       JSON.stringify(sortKeys(x)) === JSON.stringify(sortKeys(y));
 
     const shapeChanged =
       input.format !== competition.format ||
-      !same(input.structure, competition.structure);
+      !same(input.structure, work.data.structure);
     if (shapeChanged && work.matches.length)
       throw new AppError(
         "invalid",
@@ -179,6 +202,18 @@ export async function updateCompetition(
       throw new AppError(
         "invalid",
         "Remove the entries before changing who can enter.",
+      );
+
+    if (
+      input.format !== competition.format ||
+      input.structure.groupCount !== competition.structure.groupCount ||
+      (input.structure.autoGroups && !work.data.structure.autoGroups)
+    )
+      // Groups arranged for the old number no longer fit.
+      await Entries.updateMany(
+        { competitionId: competition._id, group: { $ne: null } },
+        { $set: { group: null } },
+        { session: work.session },
       );
 
     const before = {
@@ -198,6 +233,18 @@ export async function updateCompetition(
       structure: input.structure,
       rules,
     } satisfies Partial<CompetitionDoc>);
+    const moved = Number(work.set.startsAt) !== Number(competition.startsAt);
+    const timesChanged =
+      moved ||
+      input.venue !== competition.venue ||
+      input.matchMinutes !== competition.matchMinutes;
+    if (timesChanged && !work.matches.some(hasProgress))
+      await planTimes(work, work.matches.filter(isOpen), {
+        ...(moved && { start: await firstStart(work) }),
+        ...(input.venue !== competition.venue && {
+          venues: splitVenues(input.venue),
+        }),
+      });
     if (input.allowRepeatEntries !== competition.allowRepeatEntries) {
       work.set.allowRepeatEntries = input.allowRepeatEntries;
       await setExclusive(work, !input.allowRepeatEntries);
@@ -305,6 +352,16 @@ async function loadPeople(work: Work, ids: string[]) {
   );
 }
 
+/** Without groups of their own making, the organiser gets a fitting number. */
+function fitGroups(work: Work, count: number) {
+  const { structure } = work.data;
+  if (structure.autoGroups)
+    work.set.structure = {
+      ...structure,
+      groupCount: suggestedGroups(count, structure.qualifiersPerGroup),
+    };
+}
+
 const nextSeed = (work: Work) =>
   Math.max(0, ...work.entries.map((entry) => entry.seed)) + 1;
 
@@ -321,6 +378,7 @@ export async function addEntries(
       requireKind(work, "solo");
       const people = await loadPeople(work, input.participantIds);
       const seed = nextSeed(work);
+      fitGroups(work, work.entries.length + people.length);
       await duplicateGuard(() =>
         Entries.insertMany(
           people.map((person, index) => ({
@@ -356,6 +414,7 @@ export async function addPair(
       const people = await loadPeople(work, input.participantIds);
       if (people.length !== 2)
         throw new AppError("invalid", "Choose two different people.");
+      fitGroups(work, work.entries.length + 1);
       await duplicateGuard(() =>
         Entries.create(
           [
@@ -391,38 +450,33 @@ export async function addTeam(
     async (work) => {
       requireNoDraw(work);
       requireKind(work, "team");
-      const options = { session: work.session };
-      const team = await Teams.findOne(
-        { _id: toId(input.teamId), eventId: work.competition.eventId },
-        null,
-        options,
-      ).lean();
-      if (!team) throw new AppError("missing", "This team was removed.");
-      const members = await Participants.find(
-        { teamId: team._id, status: { $ne: "withdrawn" } },
-        { _id: 1 },
-        options,
-      ).lean();
-      if (!members.length)
-        throw new AppError("invalid", `${team.name} has no members yet.`);
+      const { label } = input;
+      const taken = work.entries.some(
+        (entry) =>
+          work.nameOf(String(entry._id)).toLowerCase() === label.toLowerCase(),
+      );
+      if (taken)
+        throw new AppError("invalid", `There is already a team ${label}.`);
+      const people = await loadPeople(work, input.participantIds);
+      fitGroups(work, work.entries.length + 1);
       await duplicateGuard(() =>
         Entries.create(
           [
             {
               eventId: work.competition.eventId,
               competitionId: work.competition._id,
-              teamId: team._id,
-              participantIds: members.map((member) => member._id),
+              label,
+              participantIds: people.map((person) => person._id),
               seed: nextSeed(work),
               exclusive: !work.competition.allowRepeatEntries,
             },
           ],
-          options,
+          { session: work.session },
         ),
       );
       work.audit({
         action: "competition.entries",
-        summary: `${work.competition.name}: added ${team.name}`,
+        summary: `${work.competition.name}: added ${label} (${people.map((person) => person.name).join(", ")})`,
       });
       return {};
     },
@@ -445,6 +499,7 @@ export async function removeEntry(
       );
       if (!deletedCount)
         throw new AppError("missing", "This entry was already removed.");
+      fitGroups(work, work.entries.length - 1);
       work.audit({
         action: "competition.entries",
         summary: `${work.competition.name}: removed ${work.nameOf(input.entryId)}`,
@@ -493,6 +548,67 @@ async function writeSeeds(work: Work, entryIds: string[]) {
   );
 }
 
+/**
+ * Saves who is in which group and in what order, and how many groups there are.
+ * After the draw the matches are made again, until the first score is entered.
+ */
+export async function arrangeGroups(
+  user: CurrentUser,
+  { competitionId, groups }: z.infer<typeof arrangeGroupsSchema>,
+) {
+  return mutateCompetition(user, competitionId, "manage", async (work) => {
+    if (work.data.format !== "groups_knockout")
+      throw new AppError("invalid", "This competition has no groups.");
+    if (work.matches.some(hasProgress))
+      throw new AppError(
+        "invalid",
+        "Groups cannot change once a match has started.",
+      );
+    const known = work.entries.map((entry) => String(entry._id));
+    if (known.toSorted().join() !== groups.flat().toSorted().join())
+      throw new AppError("conflict", "The entries changed. Try again.");
+
+    work.set.structure = {
+      ...work.data.structure,
+      groupCount: groups.length,
+      autoGroups: false,
+    };
+    for (const entry of work.entries)
+      entry.group = groupName(
+        groups.findIndex((members) => members.includes(String(entry._id))),
+      );
+    await writeSeeds(work, groupOrder(groups));
+
+    if (work.matches.length) {
+      const entries = work.entries.map(toEntryData);
+      const problem = drawProblem(work.data, entries);
+      if (problem) throw new AppError("invalid", problem);
+      // Times stay when players only change places. With other matches than
+      // before, everything is planned again.
+      const rows = new Map(work.matches.map((row) => [row.key, row]));
+      work.matches = [
+        ...drawCompetition(work.data, entries).matches.map((match) => ({
+          ...(rows.get(match.key) ?? newRow(match)),
+          ...match,
+        })),
+        ...work.matches.filter((match) => match.stage === "extra"),
+      ];
+      if (
+        work.matches.length !== rows.size ||
+        work.matches.some((match) => !rows.has(match.key))
+      )
+        await planTimes(work, work.matches.filter(isOpen));
+      work.set.tieDecisions = {};
+    }
+    work.audit({
+      action: "competition.groups",
+      summary: `${work.competition.name}: arranged ${groups.length} ${groups.length === 1 ? "group" : "groups"}`,
+      after: groups.map((members) => members.map((id) => work.nameOf(id))),
+    });
+    return {};
+  });
+}
+
 function shuffled<T>(items: T[]) {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -512,7 +628,10 @@ export async function makeDraw(
     "manage",
     async (work) => {
       requireNoDraw(work);
-      const problem = drawProblem(work.data, work.entries.length);
+      // A random draw starts again. The other one keeps the arranged groups.
+      if (input.method === "random")
+        for (const entry of work.entries) entry.group = null;
+      const problem = drawProblem(work.data, work.entries.map(toEntryData));
       if (problem) throw new AppError("invalid", problem);
 
       const ids = work.entries.map((entry) => String(entry._id));
@@ -681,41 +800,12 @@ export async function fillSchedule(
         String(work.competition.eventId),
       );
       if (!start) throw new AppError("invalid", "Enter a start time.");
-      const stages = ["group", "swiss", "round", "knockout"];
-      const open = work.matches
-        .filter(
-          (match) =>
-            match.status === "scheduled" && stages.includes(match.stage),
-        )
-        .sort(
-          (x, y) =>
-            stages.indexOf(x.stage) - stages.indexOf(y.stage) ||
-            x.round - y.round ||
-            Number(y.thirdPlace) - Number(x.thirdPlace) ||
-            x.position - y.position ||
-            (x.group ?? "").localeCompare(y.group ?? ""),
-        );
+      const open = work.matches.filter(isOpen);
       if (!open.length)
         throw new AppError("invalid", "There are no open matches to schedule.");
 
       work.set.matchMinutes = input.minutes;
-      let slot = 0;
-      let used = 0;
-      let previous = "";
-      for (const match of open) {
-        // A round starts after the one before it. The final gets its own slot.
-        const block = `${match.stage}:${match.round}:${match.stage === "knockout" && match.thirdPlace}`;
-        if (used === input.venues.length || (previous && block !== previous)) {
-          slot++;
-          used = 0;
-        }
-        match.scheduledAt = new Date(
-          start.getTime() + slot * input.minutes * 60_000,
-        );
-        match.venue = input.venues[used]!;
-        used++;
-        previous = block;
-      }
+      await planTimes(work, open, { start, venues: input.venues });
       work.audit({
         action: "competition.scheduled",
         summary: `${work.competition.name}: scheduled ${open.length} matches`,

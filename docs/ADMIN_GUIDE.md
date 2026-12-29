@@ -16,22 +16,29 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
 ## Before the event
 
 1. **Events.** Create the event. Set the date, the timezone and the sports. A new event is a draft.
-2. **Participants.** Add people one by one or import a CSV file. The first line names the columns: `name` is required, `department`, `email`, `team` and `status` are optional.
+2. **Participants.** Add people one by one or import a CSV file. The first line names the columns: `name` is required, `department`, `designation`, `email` and `status` are optional.
 
    ```csv
-   name,department,email,team,status
-   Example Person,Design,person@example.com,Red kites,confirmed
+   name,department,designation,email,status
+   Example Person,Design,UI/UX Designer,person@example.com,confirmed
    ```
 
    The status is registered, confirmed or withdrawn. Empty means registered. People who are already registered are skipped, and you see why. The import window shows this format too and has an example to download.
 
-   If the file looks different, choose **Correct with AI**. An AI model finds the columns and repairs names, email addresses, departments, teams and registrations. You then see every person with the line from your file, the changed ones first, and the lines that were left out. Nothing is saved until you choose **Add**. The AI can be wrong, so compare them, and check that departments and teams are not mixed up. It takes up to 200 lines at a time.
+   If the file looks different, choose **Correct with AI**. An AI model finds the columns and repairs names, departments, designations, email addresses and registrations. You then see every person with the line from your file, the changed ones first, and the lines that were left out. Nothing is saved until you choose **Add**. The AI can be wrong, so compare them, and check that departments and designations are not mixed up. It takes up to 200 lines at a time.
 
    For this the file, with its names and email addresses, is sent to OpenRouter. The app asks OpenRouter to use only providers that do not collect the data. Choose **Import as it is** if the list must not leave the company. The button needs an OpenRouter key on the server, see [Deployment](DEPLOYMENT.md).
 
 3. **Competitions.** Create one for every tournament. Choose the sport, the format and the scoring. [Scoring rules](SPORTS_SCORING_RULES.md) explains each setting.
-4. Add the entries, put them in order of strength if you want a seeded draw, then **make the draw**. Entries are fixed after that.
-5. **Schedule, Fill in times** gives every match a time and a place. Times are entered and shown with AM and PM. List all tables or consoles and matches run side by side. Overlaps are shown at the top: someone who plays twice at the same time, or a table that is used twice.
+4. Add the entries. In a competition for teams, give the team a name and choose its players there. The same person can play for another team in another competition. Put the entries in order of strength if you want a seeded draw, then **make the draw**. Entries are fixed after that.
+   With **groups and knockout** you see the groups before the draw. Their number follows the number of entries until you change something. Plus and minus change how many there are. Drag a player by the dots to another place or group, by mouse or by touch. With a keyboard, use the arrow keys on the dots, or choose the group from the list. Then **Draw with these groups**, or let **Draw at random** make new ones. You can still change the groups after the draw, until the first score is entered. When a group gets bigger or smaller, all matches of the competition are planned again.
+
+   For table tennis, FIFA and chess, the setting **Knockout type** offers a double elimination. A player is then out after two losses. The second match of its final appears only when it is needed. The setting locks with the draw.
+
+5. **The schedule is made with the draw.** Every match gets a time and a place from the settings of the competition: its start (without one, 10:00 AM on the day of the event), the minutes per match, and the places. Write several places with commas, such as `Table 1, Table 2`, and that many matches run side by side. Nobody is planned twice at the same time, and no table either, also not in another competition of the event. Later matches, such as the next Swiss round, get their time when they appear.
+
+   Change single matches on the **Schedule** page. **Plan times again** makes new times for a whole competition. So does a new start, length or place in its settings, until play starts. Both replace times you set by hand. For matches of which the players are not known yet, nobody can look ahead, so check the overlaps when the groups are done. Times are entered and shown with AM and PM. Overlaps are shown at the top: someone who plays twice at the same time, or a table that is used twice.
+
 6. **Publish** each competition. Until then the public cannot see it.
 7. On the Events page, set the status to upcoming and choose **Show on public site**.
 8. **Settings, TV display** decides what the television shows, in which order and for how long. Open `/display` on the television and press the full-screen button. Every screen shows one sport. To keep a television on one sport, click that sport at the bottom, or open for example `/display?sport=chess`.
@@ -60,16 +67,17 @@ If two people score the same match, the second one is told that the score change
 
 ## Fixing mistakes
 
-| Problem                        | What to do                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------ |
-| Wrong score, still live        | Change it                                                                                  |
-| Wrong final result             | Open the match, **Correct the result**                                                     |
-| Made final too early           | **Reopen**. The score stays                                                                |
-| The match has to start again   | **Reset**. The score is cleared                                                            |
-| Reset or corrected by accident | **History of this match**, then **Undo**                                                   |
-| Two players in the wrong place | Competitions, the competition, **Swap players**. Only before the first match of a knockout |
-| A tie put in the wrong order   | Results, **Settled ties**, change the order                                                |
-| Wrong draw                     | Competition settings, **Clear the draw**. You type the name of the competition to confirm  |
+| Problem                        | What to do                                                                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Wrong score, still live        | Change it                                                                                                                               |
+| Wrong final result             | Open the match, **Correct the result**                                                                                                  |
+| Made final too early           | **Reopen**. The score stays                                                                                                             |
+| The match has to start again   | **Reset**. The score is cleared                                                                                                         |
+| Reset or corrected by accident | **History of this match**, then **Undo**                                                                                                |
+| Two players in the wrong place | Competitions, the competition, **Change who meets in the knockout**. Until the first knockout match starts, also for places from groups |
+| Someone in the wrong group     | Competitions, the competition, **Groups**. Only before the first score                                                                  |
+| A tie put in the wrong order   | Results, **Settled ties**, change the order                                                                                             |
+| Wrong draw                     | Competition settings, **Clear the draw**. You type the name of the competition to confirm                                               |
 
 A correction that changes who plays in a later match clears the score of that match. You see which ones before you confirm.
 

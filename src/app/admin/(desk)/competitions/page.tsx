@@ -10,7 +10,7 @@ import { COMPETITION_STATUS_LABELS } from "@/lib/constants";
 import { isBye } from "@/lib/select";
 import { plural } from "@/lib/utils";
 import { getDesk } from "@/server/workspace";
-import { FORMAT_LABELS } from "@/sports";
+import { formatName } from "@/sports";
 
 export const metadata: Metadata = { title: "Competitions" };
 
@@ -51,7 +51,7 @@ export default async function CompetitionsPage() {
                     {item.name}
                   </span>
                   <span className="mt-0.5 block text-sm text-muted-foreground">
-                    {FORMAT_LABELS[item.format]},{" "}
+                    {formatName(item.format, item.structure)},{" "}
                     {plural(item.entries.length, "entry", "entries")}
                     {matches.length > 0 &&
                       `, ${done.length} of ${matches.length} played`}

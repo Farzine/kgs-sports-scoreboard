@@ -495,6 +495,28 @@ async function main() {
   await settleTies(doubles);
   await confirmResults(organiser, { competitionId: doubles });
 
+  // Chess again, as a double elimination with the upper final still to come.
+  // It is last, so that the results above stay as they are.
+  const blitz = await competition("chess", "knockout", "Chess blitz cup", {
+    players: pick(8, 3),
+    structure: { elimination: "double" },
+    venue: "Library",
+    venues: ["Board 7", "Board 8"],
+    minutes: 10,
+    startedAgo: 60,
+  });
+  for (const { key, round } of await rows(blitz)) {
+    if (round > 3) continue;
+    const match = (await rows(blitz)).find((row) => row.key === key)!;
+    await play(match, {
+      white: "a",
+      result: either(["white", "black"] as const),
+      tiebreak: null,
+      pgn: "",
+      link: "",
+    });
+  }
+
   const featured = await Events.exists({ featured: true });
   if (!featured) await featureEvent(organiser, { eventId });
   console.log(

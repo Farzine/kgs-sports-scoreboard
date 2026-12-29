@@ -11,6 +11,8 @@ import {
 export const structureSchema = z.object({
   /** Groups and round robin. */
   groupCount: z.number().int().min(1).max(16),
+  /** The number of groups follows the number of entries. */
+  autoGroups: z.boolean(),
   qualifiersPerGroup: z.number().int().min(1).max(8),
   /** Everyone in a group meets twice. */
   doubleRound: z.boolean(),
@@ -20,7 +22,9 @@ export const structureSchema = z.object({
     loss: z.number().min(0).max(10),
   }),
   tiebreakers: z.array(z.enum(TIEBREAKERS)).max(TIEBREAKERS.length),
-  /** Knockout. */
+  /** Knockout. With "double", everyone may lose once. */
+  elimination: z.enum(["single", "double"]),
+  /** A match for third place. Single elimination only. */
   thirdPlace: z.boolean(),
   /** Swiss. */
   swissRounds: z.number().int().min(1).max(15),
@@ -51,10 +55,12 @@ export const defaultStructure = (
   tiebreakers: Structure["tiebreakers"],
 ): Structure => ({
   groupCount: 4,
+  autoGroups: true,
   qualifiersPerGroup: 2,
   doubleRound: false,
   points,
   tiebreakers,
+  elimination: "single",
   thirdPlace: true,
   swissRounds: 5,
   cut: { mode: "percent", value: 50 },
@@ -94,7 +100,7 @@ export const decidedOrder = (
 export interface EntryData {
   id: string;
   seed: number;
-  /** Set by the draw. "A", "B" and so on. */
+  /** "A", "B" and so on. An organiser can set it before the draw. */
   group: string | null;
 }
 
@@ -129,6 +135,7 @@ export interface MatchData {
   /** Unique in the competition, e.g. "KO-R1-M2". Sources refer to it. */
   key: string;
   stage: Stage;
+  /** Order of play: every source of a knockout match has a lower round. */
   round: number;
   group: string | null;
   /** Order inside the round. */
@@ -141,6 +148,21 @@ export interface MatchData {
   status: MatchStatus;
   score: unknown;
   result: MatchResult | null;
+}
+
+export type BracketPart = "upper" | "lower" | "final";
+const PARTS: Record<string, BracketPart> = {
+  U: "upper",
+  L: "lower",
+  F: "final",
+};
+
+/** Where a match of a double elimination belongs. Null for any other match. */
+export function bracketPart({
+  key,
+}: Pick<MatchData, "key">): { part: BracketPart; number: number } | null {
+  const [, letter, number] = /^KO-([ULF])(\d+)/.exec(key) ?? [];
+  return letter ? { part: PARTS[letter]!, number: Number(number) } : null;
 }
 
 export const isDuel = (match: MatchData) => match.stage !== "round";

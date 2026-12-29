@@ -13,6 +13,8 @@ export const idSchema = z
 export const participantFields = {
   name: z.string().trim().min(2, "Enter a name.").max(80),
   department: z.string().trim().max(60),
+  /** Job title. */
+  designation: z.string().trim().max(80),
   // The message depends on how far the value gets, so it is given twice.
   email: z.union(
     [z.literal(""), z.email("Enter a valid email address.")],
@@ -25,7 +27,6 @@ export const participantFields = {
     ],
     "Use a full https:// link.",
   ),
-  teamId: idSchema.nullable(),
   status: z.enum(["registered", "confirmed", "withdrawn"]),
 };
 
@@ -42,7 +43,8 @@ export const eventFields = {
 export const competitionFields = {
   name: z.string().trim().min(2, "Enter a name.").max(80),
   description: z.string().trim().max(500),
-  venue: z.string().trim().max(60),
+  /** One place, or several with commas between them. */
+  venue: z.string().trim().max(200),
   /** Wall clock in the event's timezone, or empty. */
   startsAt: z.string().max(16),
   matchMinutes: z.number("Enter the minutes.").int().min(1).max(480),

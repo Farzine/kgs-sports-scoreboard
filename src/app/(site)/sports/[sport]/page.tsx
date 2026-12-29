@@ -18,7 +18,7 @@ import { bySchedule, liveMatches, recentMatches } from "@/lib/select";
 import { plural } from "@/lib/utils";
 import { getSnapshot } from "@/server/public";
 import type { CompetitionView, MatchView } from "@/server/views";
-import { FORMAT_LABELS, sports, SPORTS, type Sport } from "@/sports";
+import { formatName, sports, SPORTS, type Sport } from "@/sports";
 
 type Props = PageProps<"/sports/[sport]">;
 
@@ -121,7 +121,7 @@ export default async function SportPage({ params, searchParams }: Props) {
                     </span>
                     <span className="flex items-center gap-2">
                       <Trophy className="size-4.5 text-sport" aria-hidden />
-                      {FORMAT_LABELS[competition.format]}
+                      {formatName(competition.format, competition.structure)}
                     </span>
                     <span className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Info className="size-4.5 shrink-0" aria-hidden />

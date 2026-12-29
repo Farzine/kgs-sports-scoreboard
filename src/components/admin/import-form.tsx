@@ -20,14 +20,14 @@ import { useRun } from "./run";
 
 const EXAMPLE = toCsv([
   [...PARTICIPANT_COLUMNS],
-  ["Ayesha Rahman", "Design", "ayesha@example.com", "Red kites", "confirmed"],
+  ["Ayesha Rahman", "Web", "Engineer", "ayesha@example.com", "confirmed"],
   ["Karim Uddin", "QA", "", "", ""],
 ]);
 const COLUMN_HELP: Record<(typeof PARTICIPANT_COLUMNS)[number], string> = {
   name: "Required.",
   department: "Optional.",
+  designation: "Optional. The job title.",
   email: "Optional. Only organisers can see it.",
-  team: "Optional. A new team is created if needed.",
   status: "Optional. Registered, confirmed or withdrawn.",
 };
 
@@ -123,12 +123,12 @@ export function ImportForm({
               <ol className="list-decimal space-y-1.5 pl-4">
                 <li>
                   Your file goes to an AI model through OpenRouter, with the
-                  names of the teams and departments you already have.
+                  names of the departments you already have.
                 </li>
                 <li>
                   The AI finds the columns, even when they are named or ordered
-                  differently. It repairs names, email addresses, teams,
-                  departments and registrations. It is told to leave unknown
+                  differently. It repairs names, departments, designations,
+                  email addresses and registrations. It is told to leave unknown
                   details empty.
                 </li>
                 <li>
@@ -268,7 +268,7 @@ function Review({
               <p className="break-words">
                 {[
                   person.department && `Department: ${person.department}`,
-                  person.team && `Team: ${person.team}`,
+                  person.designation && `Designation: ${person.designation}`,
                   person.email,
                 ]
                   .filter(Boolean)

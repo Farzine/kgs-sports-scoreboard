@@ -49,7 +49,8 @@ export const scheduleSchema = z.object({
 });
 export const swapSchema = matchTarget.extend({
   side: sideSchema,
-  entryId: idSchema,
+  /** The place in the first knockout round to swap with. */
+  other: z.object({ matchId: idSchema, side: sideSchema }),
 });
 export const extraMatchSchema = z.object({
   competitionId: idSchema,
@@ -512,7 +513,7 @@ export async function scheduleMatch(
   });
 }
 
-/** Swaps two players in the first knockout round before it starts. */
+/** Swaps two places in the first knockout round before the knockout starts. */
 export async function swapPlayers(
   user: CurrentUser,
   input: z.infer<typeof swapSchema>,
@@ -520,38 +521,31 @@ export async function swapPlayers(
   const target = await competitionOf(input.matchId);
   return mutateCompetition(user, target, "manage", (work) => {
     const match = load(work, input);
-    const mine = match.sides[input.side === "a" ? 0 : 1];
-    if (match.stage !== "knockout" || mine?.source.type !== "entry")
-      throw new AppError(
-        "invalid",
-        "Only players placed by the draw can be swapped.",
-      );
-    const other = work.matches.find(
-      (row) =>
+    const other = work.find(input.other.matchId);
+    const place = (row: MatchRow, side: Side) => {
+      const found = row.sides[side === "a" ? 0 : 1];
+      if (
         row.stage === "knockout" &&
-        row.sides.some(
-          (side) =>
-            side.source.type === "entry" &&
-            side.source.entryId === input.entryId,
-        ),
-    );
-    if (!other)
-      throw new AppError("missing", "This player is not in the first round.");
-    if (work.matches.some(hasProgress))
+        (found?.source.type === "entry" || found?.source.type === "group")
+      )
+        return found;
       throw new AppError(
         "invalid",
-        "Players cannot be swapped once a match has started.",
+        "Only places filled by the draw can be swapped.",
       );
-    const theirs = other.sides.find(
-      (side) =>
-        side.source.type === "entry" && side.source.entryId === input.entryId,
-    )!;
+    };
+    const mine = place(match, input.side);
+    const theirs = place(other, input.other.side);
+    if (
+      work.matches.some((row) => row.stage === "knockout" && hasProgress(row))
+    )
+      throw new AppError(
+        "invalid",
+        "Players cannot be swapped once a knockout match has started.",
+      );
     [mine.source, theirs.source] = [theirs.source, mine.source];
-    for (const row of new Set([match, other])) {
-      row.sides.forEach((side) => {
-        side.entryId =
-          side.source.type === "entry" ? side.source.entryId : null;
-      });
+    [mine.entryId, theirs.entryId] = [theirs.entryId, mine.entryId];
+    for (const row of [match, other]) {
       row.result = null;
       row.status = "scheduled";
     }

@@ -17,7 +17,7 @@ export default async function ParticipantsPage({
   searchParams,
 }: PageProps<"/admin/participants">) {
   const { user, event } = await requireWorkspace();
-  const { participants, teams } = await listParticipants(user, event.id);
+  const { participants } = await listParticipants(user, event.id);
   const query = await searchParams;
   const q = String(query.q ?? "").toLowerCase();
   const departments = [
@@ -33,7 +33,7 @@ export default async function ParticipantsPage({
   const people = participants.filter(
     (person) =>
       (!q ||
-        [person.name, person.department, person.team, person.email].some(
+        [person.name, person.department, person.designation, person.email].some(
           (value) => value.toLowerCase().includes(q),
         )) &&
       (!query.department || person.department === query.department) &&
@@ -50,7 +50,7 @@ export default async function ParticipantsPage({
         {people.length !== participants.length && `, ${people.length} shown`}.
       </PageTitle>
       <Filters
-        search="Find a person, department or team"
+        search="Find a name, department or designation"
         clear={["add"]}
         selects={[
           {
@@ -81,7 +81,6 @@ export default async function ParticipantsPage({
       <ParticipantDesk
         eventId={event.id}
         people={people}
-        teams={teams}
         departments={departments}
         canManage={can(user, "manage", { eventId: event.id })}
         canCorrect={canCorrectCsv()}

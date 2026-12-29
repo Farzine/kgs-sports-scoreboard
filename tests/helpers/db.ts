@@ -80,6 +80,8 @@ export const competitionInput = (
   rules: { ...sports[sport].defaultRules, ...rules },
   structure: {
     ...defaultStructure(sports[sport].points, [...sports[sport].tiebreakers]),
+    // Tests say how many groups they want.
+    autoGroups: false,
     ...structure,
   },
 });

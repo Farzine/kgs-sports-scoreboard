@@ -13,13 +13,29 @@ What the software counts and how it decides. Organisers can change most numbers 
 
 ### Formats
 
-| Format              | How it works                                                                                                                                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Groups and knockout | Everyone in a group meets once, or twice if you choose that. The best places go to the knockout. Group mates are kept apart there for as long as possible. With two from each group, they can only meet again in the final |
-| Knockout            | Losers are out. Without 4, 8, 16 or 32 entries, the best seeds get a bye                                                                                                                                                   |
-| Round robin         | Everyone meets everyone. The table decides                                                                                                                                                                                 |
-| Swiss               | A fixed number of rounds. Players meet others with a similar score and never the same person twice                                                                                                                         |
-| Ranked rounds       | Everyone is ranked on their own result. The best go to the next round until the final. Used for time trials, heats and elimination                                                                                         |
+| Format              | How it works                                                                                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Groups and knockout | Everyone in a group meets once, or twice if you choose that. The best places go to the knockout. Group mates are kept apart there for as long as possible. With two from each group, they can only meet again in the final of a single elimination |
+| Knockout            | Single or double elimination. Without 4, 8, 16 or 32 entries, the best seeds get a bye                                                                                                                                                             |
+| Round robin         | Everyone meets everyone. The table decides                                                                                                                                                                                                         |
+| Swiss               | A fixed number of rounds. Players meet others with a similar score and never the same person twice                                                                                                                                                 |
+| Ranked rounds       | Everyone is ranked on their own result. The best go to the next round until the final. Used for time trials, heats and elimination                                                                                                                 |
+
+### Groups
+
+- Players are spread over the groups by their order, so that every group is about as strong and as big as the others. The number of groups follows the number of entries: 2, 4, 8 or 16 groups with at least three in each and one more than go through. So the knockout has no byes. With fewer entries there is one group. An organiser can choose another number, which spreads everyone again.
+- An organiser can put anyone in another group. Groups may differ in size. Each needs at least two entries, and at least as many as go through.
+- Number and members can change until the first score is entered.
+
+### Single and double elimination
+
+- **Single:** one loss and a player is out. There can be a match for third place.
+- **Double** is offered for table tennis, FIFA and chess and needs at least three entries in the knockout. Everyone starts in the **upper bracket**, also after groups. A first loss moves a player to the **lower bracket**, a second one puts them out.
+- In the **final**, the winner of the upper bracket meets the winner of the lower one. If the upper player wins, they are champion and there is no second match. If the lower player wins, both have lost once and **match 2** decides.
+- The loser of the lower final is third. There is no other match for third place. Players who go out in the same lower round share a place.
+- A bye exists only in the first upper round. In the lower bracket, a player without an opponent goes straight to the next match.
+- A walkover counts as a loss. Someone who has gone home needs one in the lower bracket too.
+- Players who have met can meet again in the lower bracket and in the final. The bracket puts this off where it can. Group mates can meet again there too.
 
 ### Level on points
 

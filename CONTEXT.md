@@ -17,6 +17,7 @@ Read this first. Update it at the end of every milestone.
 | 9   | Clearer interface: champions, sport colours, TV, 3D objects | Done  |
 | 10  | Real sport colours, new kite, navigation, motion, speed     | Done  |
 | 11  | 2026 match ball, kite with its flyer, champions, AM and PM  | Done  |
+| 12  | Groups by drag and drop, double elimination, chess groups   | Done  |
 
 ## Where things are
 
@@ -37,6 +38,11 @@ Read this first. Update it at the end of every milestone.
 - Cards, sport pages, the menu and the TV display have no coloured line along the top, and there is no bar for the scroll position. The user found them tiring to look at. The bar at the bottom of the TV display, which shows when the next screen comes, stays.
 - Every competition has its own champion, shown on `/champions`. The ranking across competitions was removed at the user's request in December 2026. Old events may still hold its settings, which are ignored. `/leaderboard` redirects.
 - The time of day is shown with AM and PM. Forms use `DateTimeInput`, because the time field of a browser follows the language of the computer.
+- A participant has no team. The user asked for that on 29 December 2026, because one person can be in several teams. A team is an entry of a competition with a name and its players. The collection `teams` is only read, to name entries from before.
+- Decided by the user on 29 December 2026 for table tennis, FIFA and chess: everyone who gets through the groups starts in the upper bracket, and match 2 of the final is skipped when the upper player wins match 1. Need for Speed and darts keep single elimination.
+- The user asked on 29 December 2026 for automatic matches and times, with changes by an organiser on top. `src/server/schedule.ts` plans every new match. Making the draw stays a click, because it closes the entries.
+- Groups are arranged in `group-board.tsx` and saved by `arrangeGroups()`, before the draw and after it until the first score. Groups that are not drawn yet are not public.
+- `data/kite-games-studio-team.csv` lists the 84 people from the "Our Team" tabs of kitegamesstudio.com on 29 December 2026, in the format of the import. The tab is the department. Capitals and spaces were tidied, spellings were not touched.
 - The key for OpenRouter is called `OPENROUTE_API_KEY`, without an R at the end of the first word. The user chose the name. Without it the import works as before and says that the AI is off.
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
 - Work happens on the branch `kite-championship`. Milestones 9 and 10 are on `ui-issues`, milestone 11 on `version-3`. `main` still holds only the first commit. Commit and push when the user asks.

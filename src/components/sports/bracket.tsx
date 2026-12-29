@@ -1,11 +1,12 @@
 import { Trophy } from "lucide-react";
 import Link from "next/link";
 import { LiveBadge } from "@/components/ui/badge";
-import { placed } from "@/lib/progress";
+import { isDouble, placed } from "@/lib/progress";
 import { formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { CompetitionView, MatchView } from "@/server/views";
 import { knockoutRoundName } from "@/tournament/labels";
+import { bracketPart, type BracketPart } from "@/tournament/types";
 import { Score, Won } from "./match-card";
 
 function BracketMatch({
@@ -160,7 +161,14 @@ function Cell({
 }
 
 /** A broadcast-style bracket: both halves run towards the final. */
-function WideBracket({ rounds, final, third, champion, timezone }: Layout) {
+function WideBracket({
+  rounds,
+  final,
+  finalName = "Final",
+  extra: third,
+  champion,
+  timezone,
+}: Layout) {
   const half = (side: "left" | "right") =>
     rounds.map(({ name, matches }, index) => {
       const middle = matches.length / 2;
@@ -193,10 +201,10 @@ function WideBracket({ rounds, final, third, champion, timezone }: Layout) {
 
   return (
     <div data-scroller className="overflow-x-auto pb-3">
-      <div className="flex min-h-144 gap-6">
+      <div className={cn("flex gap-6", champion && "min-h-144")}>
         {half("left")}
         <div className="relative flex w-0 min-w-52 flex-[1.35] flex-col">
-          <h3 className="mb-2 text-center text-base">Final</h3>
+          <h3 className="mb-2 text-center text-base">{finalName}</h3>
           <div className="relative flex flex-1 flex-col justify-center">
             {rounds.length > 0 && (
               <>
@@ -210,9 +218,11 @@ function WideBracket({ rounds, final, third, champion, timezone }: Layout) {
                 />
               </>
             )}
-            <div className="absolute inset-x-0 top-2">
-              <Champion names={champion} />
-            </div>
+            {champion && (
+              <div className="absolute inset-x-0 top-2">
+                <Champion names={champion} />
+              </div>
+            )}
             <BracketMatch match={final} timezone={timezone} large />
             {third && (
               <div className="absolute inset-x-0 bottom-6 mx-auto max-w-56">
@@ -231,10 +241,10 @@ function WideBracket({ rounds, final, third, champion, timezone }: Layout) {
 }
 
 /** On a phone each round is a column you swipe to, with the next one peeking. */
-function SwipeBracket({ rounds, final, third, champion, timezone }: Layout) {
+function SwipeBracket({ rounds, final, extra, champion, timezone }: Layout) {
   const columns = [
     ...rounds,
-    { name: "Final", matches: third ? [final, third] : [final] },
+    { name: "Final", matches: extra ? [final, extra] : [final] },
   ];
   return (
     <div>
@@ -257,7 +267,7 @@ function SwipeBracket({ rounds, final, third, champion, timezone }: Layout) {
             className="w-[82%] shrink-0 snap-start scroll-mt-40 sm:w-[46%]"
           >
             <h3 className="mb-3 text-lg">{name}</h3>
-            {matches.includes(final) && (
+            {matches.includes(final) && champion && (
               <div className="mb-5">
                 <Champion names={champion} />
               </div>
@@ -265,9 +275,9 @@ function SwipeBracket({ rounds, final, third, champion, timezone }: Layout) {
             <ol className="space-y-8 pb-8">
               {matches.map((match) => (
                 <li key={match.id}>
-                  {match.thirdPlace && (
+                  {match === extra && (
                     <h4 className="mb-2 text-sm font-medium text-muted-foreground">
-                      Third place
+                      {extraName(match)}
                     </h4>
                   )}
                   <BracketMatch
@@ -285,24 +295,148 @@ function SwipeBracket({ rounds, final, third, champion, timezone }: Layout) {
   );
 }
 
+const extraName = (match: MatchView) =>
+  match.thirdPlace ? "Third place" : "Match 2";
+
+const TWICE = "The player from the lower bracket has to win the final twice.";
+
+/** The lower bracket, a column for each round, and the final beside it. */
+function LowerBracket({ rounds, final, extra, champion, timezone }: Layout) {
+  return (
+    <div data-scroller className="overflow-x-auto pb-3">
+      <div className="flex gap-6">
+        {rounds.map(({ name, matches }) => (
+          <div key={name} className="flex w-0 min-w-38 flex-1 flex-col">
+            <h3 className="mb-2 text-center text-sm font-semibold text-sport">
+              {name}
+            </h3>
+            <ol className="flex flex-1 flex-col justify-around">
+              {matches.map((match) => (
+                <li key={match.id} className="py-3.5">
+                  <BracketMatch match={match} timezone={timezone} />
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+        <div className="flex w-0 min-w-52 flex-[1.35] flex-col gap-6">
+          <Champion names={champion!} />
+          <div>
+            <h3 className="mb-2 text-center text-base">Final</h3>
+            <BracketMatch match={final} timezone={timezone} large />
+          </div>
+          {extra ? (
+            <div className="mt-2 pb-5">
+              <h3 className="mb-2 text-center text-base">{extraName(extra)}</h3>
+              <BracketMatch match={extra} timezone={timezone} large />
+            </div>
+          ) : (
+            <p className="mt-2 text-center text-sm text-balance text-muted-foreground">
+              {TWICE}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DoubleBracket({
+  matches,
+  champion,
+  timezone,
+  only,
+}: {
+  matches: MatchView[];
+  champion: string[];
+  timezone: string;
+  only?: "upper" | "lower";
+}) {
+  const columns = (part: BracketPart) =>
+    [
+      ...Map.groupBy(
+        matches
+          .filter((match) => bracketPart(match)?.part === part)
+          .sort((x, y) => x.round - y.round || x.position - y.position),
+        (match) => match.label,
+      ),
+    ].map(([name, list]) => ({ name, matches: list }));
+  const upper = columns("upper");
+  const lower = columns("lower");
+  const [final, extra] = columns("final").flatMap((column) => column.matches);
+  const last = upper.at(-1)!;
+  const layout = { final: final!, extra, champion, timezone };
+  return (
+    <>
+      <div className="hidden space-y-10 lg:block">
+        {only !== "lower" && (
+          <section aria-label="Upper bracket">
+            {!only && <h2 className="mb-4 text-xl">Upper bracket</h2>}
+            <WideBracket
+              rounds={upper.slice(0, -1).map((column) => ({
+                ...column,
+                name: column.name
+                  .replace("Upper ", "")
+                  .replace(/^./, (first) => first.toUpperCase()),
+              }))}
+              final={last.matches[0]!}
+              finalName={last.name}
+              timezone={timezone}
+            />
+          </section>
+        )}
+        {only !== "upper" && (
+          <section aria-label="Lower bracket and final">
+            {!only && <h2 className="mb-4 text-xl">Lower bracket and final</h2>}
+            <LowerBracket {...layout} rounds={lower} />
+          </section>
+        )}
+      </div>
+      <div className="lg:hidden">
+        <SwipeBracket {...layout} rounds={[...upper, ...lower]} />
+        {!extra && (
+          <p className="mt-2 text-sm text-muted-foreground">{TWICE}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 interface Layout {
   rounds: { name: string; matches: MatchView[] }[];
   final: MatchView;
-  third: MatchView | undefined;
-  champion: string[];
+  finalName?: string;
+  /** The match for third place, or the second match of a final. */
+  extra?: MatchView;
+  /** Left out where the last match does not decide the competition. */
+  champion?: string[];
   timezone: string;
 }
 
 export function Bracket({
   competition,
   timezone,
+  only,
 }: {
   competition: CompetitionView;
   timezone: string;
+  /** One half of a double elimination, for screens that cannot scroll. */
+  only?: "upper" | "lower";
 }) {
   const knockout = competition.matches.filter(
     (match) => match.stage === "knockout",
   );
+  if (isDouble(knockout))
+    return (
+      <div data-sport={competition.sport}>
+        <DoubleBracket
+          matches={knockout}
+          champion={placed(competition, 1)}
+          timezone={timezone}
+          only={only}
+        />
+      </div>
+    );
   const last = competition.knockoutRounds;
   const final = knockout.find(
     (match) => match.round === last && !match.thirdPlace,
@@ -311,7 +445,7 @@ export function Bracket({
   const layout: Layout = {
     final,
     champion: placed(competition, 1),
-    third: knockout.find((match) => match.thirdPlace),
+    extra: knockout.find((match) => match.thirdPlace),
     timezone,
     rounds: Array.from({ length: last - 1 }, (_, index) => ({
       name: knockoutRoundName(index + 1, last),

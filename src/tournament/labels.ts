@@ -1,4 +1,4 @@
-import type { MatchData, Source } from "./types";
+import { bracketPart, type MatchData, type Source } from "./types";
 
 /** "Final", "Semi-final", "Round of 16" and so on. */
 export function knockoutRoundName(round: number, rounds: number) {
@@ -9,6 +9,19 @@ export function knockoutRoundName(round: number, rounds: number) {
   return `Round of ${2 ** (left + 1)}`;
 }
 
+/** "Upper semi-final", "Lower round 2" and so on. */
+function doubleLabel(match: MatchData, knockoutRounds: number) {
+  const { part, number } = bracketPart(match)!;
+  // The final is round 2n, and its second match, if any, round 2n + 1.
+  const rounds = Math.floor(knockoutRounds / 2);
+  if (part === "final") return number === 1 ? "Final" : "Final, match 2";
+  if (part === "upper")
+    return `Upper ${knockoutRoundName(number, rounds).toLowerCase()}`;
+  return match.round === rounds * 2 - 1
+    ? "Lower final"
+    : `Lower round ${number}`;
+}
+
 export function matchLabel(match: MatchData, knockoutRounds: number): string {
   switch (match.stage) {
     case "group":
@@ -16,6 +29,7 @@ export function matchLabel(match: MatchData, knockoutRounds: number): string {
         ? `Group ${match.group}, round ${match.round}`
         : `Round ${match.round}`;
     case "knockout":
+      if (bracketPart(match)) return doubleLabel(match, knockoutRounds);
       return match.thirdPlace
         ? "Third-place match"
         : knockoutRoundName(match.round, knockoutRounds);

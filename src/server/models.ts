@@ -29,6 +29,7 @@ export interface EventDoc {
   revision: number;
 }
 
+/** Only for entries made before 29 December 2026. Newer teams have a label. */
 export interface TeamDoc {
   _id: Id;
   eventId: Id;
@@ -40,9 +41,10 @@ export interface ParticipantDoc {
   eventId: Id;
   name: string;
   department: string;
+  /** Job title. Missing on people added before 29 December 2026. */
+  designation?: string;
   email: string;
   imageUrl: string;
-  teamId: Id | null;
   status: "registered" | "confirmed" | "withdrawn";
 }
 
@@ -77,7 +79,7 @@ export interface EntryDoc {
   _id: Id;
   eventId: Id;
   competitionId: Id;
-  /** Replaces the participants' names when set, e.g. a pair's nickname. */
+  /** Replaces the participants' names: a team's name or a pair's nickname. */
   label: string;
   participantIds: Id[];
   teamId: Id | null;
@@ -179,9 +181,9 @@ const participantSchema = new Schema<ParticipantDoc>(
     eventId: { type: id, required: true },
     name: { type: String, required: true },
     department: text,
+    designation: text,
     email: text,
     imageUrl: text,
-    teamId: { type: id, default: null },
     status: { type: String, default: "registered" },
   },
   options,

@@ -157,24 +157,6 @@ export async function correctCsvAction(
   return action(correctCsvSchema, input, correctCsv);
 }
 
-export async function createTeamAction(
-  input: z.input<typeof participants.createTeamSchema>,
-) {
-  return action(participants.createTeamSchema, input, participants.createTeam);
-}
-
-export async function renameTeamAction(
-  input: z.input<typeof participants.updateTeamSchema>,
-) {
-  return action(participants.updateTeamSchema, input, participants.renameTeam);
-}
-
-export async function deleteTeamAction(
-  input: z.input<typeof participants.teamTargetSchema>,
-) {
-  return action(participants.teamTargetSchema, input, participants.deleteTeam);
-}
-
 // Competitions
 
 export async function createCompetitionAction(
@@ -235,6 +217,16 @@ export async function setSeedOrderAction(
   input: z.input<typeof competitions.seedOrderSchema>,
 ) {
   return action(competitions.seedOrderSchema, input, competitions.setSeedOrder);
+}
+
+export async function arrangeGroupsAction(
+  input: z.input<typeof competitions.arrangeGroupsSchema>,
+) {
+  return action(
+    competitions.arrangeGroupsSchema,
+    input,
+    competitions.arrangeGroups,
+  );
 }
 
 export async function makeDrawAction(

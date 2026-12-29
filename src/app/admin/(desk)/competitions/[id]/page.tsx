@@ -9,6 +9,7 @@ import {
   PublishButton,
   SwapPlayers,
 } from "@/components/admin/entries-desk";
+import { GroupBoard } from "@/components/admin/group-board";
 import { PageTitle } from "@/components/admin/page-title";
 import { Empty } from "@/components/site/section";
 import { Bracket } from "@/components/sports/bracket";
@@ -17,12 +18,12 @@ import { Standings } from "@/components/sports/tables";
 import { Button } from "@/components/ui/button";
 import { LinkTabs } from "@/components/ui/tabs";
 import { COMPETITION_STATUS_LABELS } from "@/lib/constants";
-import { bySchedule, sportPath } from "@/lib/select";
+import { bySchedule, isBye, sportPath } from "@/lib/select";
 import { toLocalInput } from "@/lib/time";
 import { listParticipants } from "@/server/participants";
 import { getDesk } from "@/server/workspace";
-import { FORMAT_LABELS, sports } from "@/sports";
-import { drawProblem } from "@/tournament/draw";
+import { formatName, sports } from "@/sports";
+import { arrangedGroups, drawProblem } from "@/tournament/draw";
 
 export const metadata: Metadata = { title: "Competition" };
 
@@ -37,6 +38,11 @@ export default async function CompetitionPage({
   const { matches, entries, sport, format, name } = competition;
   const drawn = matches.length > 0;
   const target = { id, name };
+  const { groupCount, qualifiersPerGroup } = competition.structure;
+  const groups =
+    format === "groups_knockout"
+      ? [...arrangedGroups(entries, groupCount).values()]
+      : null;
   const base = `/admin/competitions/${id}`;
   const current = tab === "settings" && canManage ? "settings" : "draw";
 
@@ -69,7 +75,8 @@ export default async function CompetitionPage({
           </>
         }
       >
-        {sports[sport].name}, {FORMAT_LABELS[format].toLowerCase()}.{" "}
+        {sports[sport].name},{" "}
+        {formatName(format, competition.structure).toLowerCase()}.{" "}
         {COMPETITION_STATUS_LABELS[competition.status]},{" "}
         {competition.published ? "public" : "hidden from the public"}.
       </PageTitle>
@@ -130,13 +137,12 @@ export default async function CompetitionPage({
   );
 
   async function renderEntries() {
-    const { participants, teams } = await listParticipants(user, event.id);
+    const { participants } = await listParticipants(user, event.id);
     const inside = new Set(
       competition!.allowRepeatEntries
         ? []
         : entries.flatMap((entry) => entry.people.map((person) => person.id)),
     );
-    const names = new Set(entries.map((entry) => entry.name));
     return (
       <EntriesDesk
         competition={target}
@@ -147,8 +153,10 @@ export default async function CompetitionPage({
             (person) => person.status !== "withdrawn" && !inside.has(person.id),
           )
           .map(({ id, name, department }) => ({ id, name, department }))}
-        teams={teams.filter((team) => team.members && !names.has(team.name))}
-        problem={drawProblem(competition!, entries.length)}
+        problem={drawProblem(competition!, entries)}
+        groups={groups}
+        qualifiers={qualifiersPerGroup}
+        autoGroups={competition!.structure.autoGroups}
       />
     );
   }
@@ -157,10 +165,9 @@ export default async function CompetitionPage({
     const places = matches.flatMap((match) =>
       match.stage === "knockout" && match.round === 1
         ? match.sides.flatMap((side, index) =>
-            side.entryId && !side.from
+            !side.from && side.name !== "Bye"
               ? [
                   {
-                    entryId: side.entryId,
                     name: side.name,
                     matchId: match.id,
                     version: match.version,
@@ -173,11 +180,25 @@ export default async function CompetitionPage({
     );
     const extras = matches.filter((match) => match.stage === "extra");
     const knockout = matches.some((match) => match.stage === "knockout");
+    const arranging = groups && canManage && !competition!.started;
     return (
       <div className="space-y-10">
-        {(competition!.tables.length > 0 || competition!.rounds.length > 0) && (
-          <Standings competition={competition!} />
+        {arranging && (
+          <GroupBoard
+            competitionId={id}
+            groups={groups}
+            names={Object.fromEntries(
+              entries.map((entry) => [entry.id, entry.name]),
+            )}
+            qualifiers={qualifiersPerGroup}
+            drawn
+          />
         )}
+        {!arranging &&
+          (competition!.tables.length > 0 ||
+            competition!.rounds.length > 0) && (
+            <Standings competition={competition!} />
+          )}
         {knockout && (
           <section>
             <h2 className="mb-4 text-xl">Bracket</h2>
@@ -185,11 +206,15 @@ export default async function CompetitionPage({
           </section>
         )}
         {canManage &&
-          format === "knockout" &&
-          !competition!.started &&
+          !matches.some(
+            (match) =>
+              match.stage === "knockout" &&
+              match.status !== "scheduled" &&
+              !isBye(match),
+          ) &&
           places.length > 1 && (
             <section>
-              <h2 className="mb-3 text-xl">Change the draw</h2>
+              <h2 className="mb-3 text-xl">Change who meets in the knockout</h2>
               <SwapPlayers places={places} />
             </section>
           )}

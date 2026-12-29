@@ -49,7 +49,7 @@ The score inside a match belongs to the sport. Its engine checks it with its own
 
 This is the most important decision in the code. A winner is never copied into the next match. Instead, each side of a match stores where its player comes from: "winner of KO-R1-M1", "second in group B".
 
-`reconcile()` works out every place again from the results, after every change. It also creates the next Swiss or ranked round when one is due. It returns:
+`reconcile()` works out every place again from the results, after every change. It also creates the next Swiss or ranked round when one is due, and the second match of a double elimination final. It returns:
 
 - the matches as they should be
 - `discards`: matches whose scores would be lost, which the organiser has to agree to
@@ -61,7 +61,7 @@ Standings are never stored either. They are always counted from the final result
 
 ## Changing a competition
 
-Every change goes through `mutateCompetition()`:
+Every change goes through `mutateCompetition()`. New matches get their time there too, from `planNewMatches()` in `src/server/schedule.ts`, which uses the pure `planMatches()`:
 
 1. It starts a transaction and raises the competition's revision first. Two simultaneous changes therefore collide, and MongoDB runs the second one again on top of the first.
 2. The service changes matches in memory.

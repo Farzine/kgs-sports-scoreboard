@@ -1,5 +1,6 @@
 import type { CompetitionView, MatchView } from "@/server/views";
 import { knockoutRoundName } from "@/tournament/labels";
+import { bracketPart } from "@/tournament/types";
 
 export interface Step {
   name: string;
@@ -8,6 +9,8 @@ export interface Step {
 
 /** Longer competitions show one step that counts, e.g. "Round 4 of 9". */
 const MOST_STEPS = 6;
+
+export const isDouble = (matches: MatchView[]) => matches.some(bracketPart);
 
 /** The way from the first match to the champion, one step per stage. */
 export function steps(competition: CompetitionView): Step[] {
@@ -18,7 +21,14 @@ export function steps(competition: CompetitionView): Step[] {
 
   if (format === "groups_knockout")
     add("Groups", (match) => match.stage === "group");
-  if (format === "groups_knockout" || format === "knockout")
+  if (isDouble(matches))
+    for (const [part, name] of Object.entries({
+      upper: "Upper bracket",
+      lower: "Lower bracket",
+      final: "Final",
+    }))
+      add(name, (match) => bracketPart(match)?.part === part);
+  else if (format === "groups_knockout" || format === "knockout")
     for (let round = 1; round <= knockoutRounds; round++) {
       const name = knockoutRoundName(round, knockoutRounds);
       add(
@@ -104,6 +114,19 @@ export function stillIn(competition: CompetitionView): string[] | null {
   );
   if (!open.length || open.some((match) => match.stage !== "knockout"))
     return null;
+  if (isDouble(competition.matches)) {
+    const upper = competition.matches.filter(
+      (match) => bracketPart(match)?.part === "upper",
+    );
+    const known = upper.flatMap((match) =>
+      match.sides.filter((side) => side.known).map((side) => side.name),
+    );
+    // Only a loss in the lower bracket puts anyone out before the last match.
+    const out = competition.matches
+      .filter((match) => bracketPart(match)?.part === "lower" && match.winner)
+      .map((match) => match.sides[match.winner === "a" ? 1 : 0]!.name);
+    return [...new Set(known)].filter((name) => !out.includes(name));
+  }
   const round = Math.min(...open.map((match) => match.round));
   return competition.matches
     .filter(
