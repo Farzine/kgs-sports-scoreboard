@@ -76,6 +76,55 @@ test("registers participants one by one and from a file", async ({ page }) => {
   expect(Buffer.concat(text).toString()).toContain("Yasmin Import");
 });
 
+test("corrects a messy file with AI and adds people after a check", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/admin/participants");
+  await page.getByRole("button", { name: "Import CSV" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText("name,department,email,team,status"),
+  ).toBeVisible();
+
+  const info = dialog.getByRole("button", { name: "How the AI" });
+  const explanation = page.getByRole("tooltip");
+  await expect(explanation).toBeHidden();
+  await info.hover();
+  await expect(explanation).toContainText("OpenRouter");
+  // Escape closes the explanation, not the dialog.
+  await page.keyboard.press("Escape");
+  await expect(explanation).toBeHidden();
+  await expect(dialog).toBeVisible();
+
+  // The answer to this file is in fake-openrouter.mjs.
+  await dialog.getByLabel("CSV file").setInputFiles({
+    name: "messy.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Full Name;Dept;Mail\nSHIRIN messy;q.a;shirin@example,com\nTidy Person;Web;\n???;;\n",
+    ),
+  });
+  await dialog.getByRole("button", { name: "Correct with AI" }).click();
+  await expect(dialog.getByText("2 people found, 1 changed.")).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "Line 2 in your file: SHIRIN messy;q.a;shirin@example,com",
+    ),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Line 3 in your file: Tidy Person;Web;"),
+  ).toBeVisible();
+  await expect(dialog.getByText("Line 4: ???;;")).toBeVisible();
+  // The page behind the dialog still has nobody new.
+  await expect(page.locator("main").getByText("Shirin Messy")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Add 2 people" }).click();
+  await expect(dialog.getByText("2 people added.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("QA, shirin@example.com")).toBeVisible();
+});
+
 test("creates a competition, draws it, schedules it and publishes it", async ({
   page,
 }) => {

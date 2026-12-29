@@ -19,7 +19,7 @@ The app creates its collections and indexes on the first request.
 3. Set the function region to the region of the database (Settings, Functions).
 4. Deploy.
 
-`MONGODB_URI` is the only variable the app needs. It is read on the server and never reaches the browser.
+`MONGODB_URI` is the only variable the app needs. `OPENROUTE_API_KEY` is optional and turns on the AI correction of CSV files. Set a spending limit for that key at OpenRouter. Both are read on the server and never reach the browser.
 
 ## 3. First super admin
 

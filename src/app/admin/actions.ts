@@ -6,6 +6,7 @@ import { z } from "zod";
 import { action, toFailure, type ActionResult } from "@/server/action";
 import { signIn, signOut } from "@/server/auth";
 import * as competitions from "@/server/competitions";
+import { correctCsv, correctCsvSchema } from "@/server/correct-csv";
 import * as events from "@/server/events";
 import * as matches from "@/server/matches";
 import * as participants from "@/server/participants";
@@ -148,6 +149,12 @@ export async function importParticipantsAction(
     input,
     participants.importParticipants,
   );
+}
+
+export async function correctCsvAction(
+  input: z.input<typeof correctCsvSchema>,
+) {
+  return action(correctCsvSchema, input, correctCsv);
 }
 
 export async function createTeamAction(

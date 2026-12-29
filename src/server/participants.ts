@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { PARTICIPANT_COLUMNS } from "@/lib/constants";
 import { parseCsv, toCsv } from "@/lib/csv";
 import { participantFields } from "@/lib/schemas";
 import { recordAudit } from "./audit";
@@ -31,6 +32,16 @@ export const participantTargetSchema = z.object({ participantId: idSchema });
 export const importSchema = z.object({
   eventId: idSchema,
   text: z.string().max(500_000, "This file is too large."),
+  /** Where each row stood in the person's file, if the text was corrected. */
+  lines: z.array(z.number()).max(2000).optional(),
+});
+/** One person in a CSV file. */
+export const importRowSchema = z.object({
+  name: fields.name,
+  department: fields.department,
+  email: fields.email,
+  team: z.string().trim().max(60),
+  status: statusSchema,
 });
 export const createTeamSchema = z.object({
   eventId: idSchema,
@@ -234,11 +245,9 @@ export async function deleteParticipant(
   });
 }
 
-const COLUMNS = ["name", "department", "email", "team", "status"] as const;
-
 export async function importParticipants(
   user: CurrentUser,
-  { eventId, text }: z.infer<typeof importSchema>,
+  { eventId, text, lines: numbers }: z.infer<typeof importSchema>,
 ) {
   authorize(user, "manage", { eventId });
   await connect();
@@ -271,24 +280,16 @@ export async function importParticipants(
     const added: object[] = [];
 
     for (const [index, line] of lines.entries()) {
-      const cell = (name: (typeof COLUMNS)[number]) =>
+      const cell = (name: (typeof PARTICIPANT_COLUMNS)[number]) =>
         line[columns.indexOf(name)]?.trim() ?? "";
-      const row = z
-        .object({
-          name: fields.name,
-          department: fields.department,
-          email: fields.email,
-          team: z.string().max(60),
-          status: statusSchema,
-        })
-        .safeParse({
-          name: cell("name"),
-          department: cell("department"),
-          email: cell("email").toLowerCase(),
-          team: cell("team"),
-          status: cell("status").toLowerCase() || "registered",
-        });
-      const where = `Line ${index + 2}`;
+      const row = importRowSchema.safeParse({
+        name: cell("name"),
+        department: cell("department"),
+        email: cell("email").toLowerCase(),
+        team: cell("team"),
+        status: cell("status").toLowerCase() || "registered",
+      });
+      const where = `Line ${numbers?.[index] ?? index + 2}`;
       if (!row.success) {
         skipped.push(`${where}: ${row.error.issues[0]!.message}`);
         continue;
@@ -338,7 +339,7 @@ export async function exportParticipants(user: CurrentUser, eventId: string) {
   authorize(user, "manage", { eventId });
   const { participants } = await listParticipants(user, eventId);
   return toCsv([
-    [...COLUMNS, "competitions"],
+    [...PARTICIPANT_COLUMNS, "competitions"],
     ...participants.map((person) => [
       person.name,
       person.department,

@@ -1,7 +1,8 @@
 /**
  * The site as the browser tests see it: the production build on port 3210 with
  * its own database in memory, demo data and three accounts. It sets
- * MONGODB_URI itself, so a database from .env.local is never used.
+ * MONGODB_URI and the key for OpenRouter itself, so the database and the
+ * account from .env.local are never used.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -60,6 +61,8 @@ const site = spawn(
   // Not node_modules/.bin/next: Windows cannot start that file directly.
   process.execPath,
   [
+    "--import",
+    "./tests/e2e/fake-openrouter.mjs",
     "node_modules/next/dist/bin/next",
     "start",
     "--port",
@@ -69,6 +72,7 @@ const site = spawn(
   ],
   {
     stdio: "inherit",
+    env: { ...process.env, OPENROUTE_API_KEY: "not-a-real-key" },
   },
 );
 // Playwright stops the database together with this process. It needs a moment
