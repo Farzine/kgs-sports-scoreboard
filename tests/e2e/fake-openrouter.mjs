@@ -6,7 +6,7 @@ const person = (line, name, department, email) => ({
   name,
   department,
   email,
-  team: "",
+  designation: "",
   status: "registered",
 });
 const reply = {

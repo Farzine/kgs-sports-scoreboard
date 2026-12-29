@@ -74,8 +74,8 @@ export const DISPLAY_SECTION_LABELS: Record<DisplaySection, string> = {
 export const PARTICIPANT_COLUMNS = [
   "name",
   "department",
+  "designation",
   "email",
-  "team",
   "status",
 ] as const;
 

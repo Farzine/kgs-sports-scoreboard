@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { sports, type Format, type Sport } from "@/sports";
 import {
+  arrangedGroups,
   assignGroups,
   buildKnockout,
   drawCompetition,
   drawProblem,
+  groupOrder,
   groupSlots,
   roundRobin,
   seedSlots,
+  suggestedGroups,
 } from "./draw";
 import { computeRound, cutSize } from "./field";
+import { knockoutRounds, matchLabel } from "./labels";
 import { computePlacements } from "./placements";
 import { reconcile, settledTies } from "./reconcile";
 import { computeStandings, openTies } from "./standings";
@@ -226,22 +230,22 @@ describe("Draw", () => {
   it("limits Swiss rounds to what can be paired without repeats", () => {
     const swiss = (swissRounds: number) =>
       competition("chess", "swiss", { swissRounds });
-    expect(drawProblem(swiss(3), 6)).toBeNull();
-    expect(drawProblem(swiss(4), 6)).toMatch(/round robin/);
+    expect(drawProblem(swiss(3), people(6))).toBeNull();
+    expect(drawProblem(swiss(4), people(6))).toMatch(/round robin/);
   });
 
   it("explains why a draw is impossible", () => {
     const groups = competition("fifa", "groups_knockout");
-    expect(drawProblem(groups, 1)).toMatch(/at least two/);
-    expect(drawProblem(groups, 7)).toMatch(/not enough for 4 groups/);
-    expect(drawProblem(groups, 8)).toBeNull();
+    expect(drawProblem(groups, people(1))).toMatch(/at least two/);
+    expect(drawProblem(groups, people(7))).toMatch(/not enough for 4 groups/);
+    expect(drawProblem(groups, people(8))).toBeNull();
     expect(
       drawProblem(
         {
           ...groups,
           structure: { ...groups.structure, qualifiersPerGroup: 3 },
         },
-        8,
+        people(8),
       ),
     ).toMatch(/3 go through/);
   });
@@ -852,6 +856,234 @@ describe("Ranked rounds", () => {
     expect(new Set(firstRun).size).toBe(10);
     expect(Math.max(...t.matches.map((m) => m.field.length))).toBe(4);
     expect(computeRound(t.config, 1, t.matches).rows).toHaveLength(10);
+  });
+});
+
+it.each([
+  [2, 2, 1],
+  [5, 2, 1],
+  [6, 2, 2],
+  [12, 2, 4],
+  [16, 2, 4],
+  [24, 2, 8],
+  [84, 2, 16],
+  [12, 3, 2],
+])(
+  "suggests for %i entries with %i through: %i groups",
+  (count, through, groups) => {
+    expect(suggestedGroups(count, through)).toBe(groups);
+  },
+);
+
+describe("Arranged groups", () => {
+  const entries = (...groups: (string | null)[]) =>
+    people(groups.length).map((entry, i) => ({ ...entry, group: groups[i]! }));
+  const show = (list: EntryData[], count: number) =>
+    [...arrangedGroups(list, count).values()].map((ids) => ids.join(" "));
+
+  it("spreads the seeds until somebody has arranged them", () => {
+    expect(show(people(8), 2)).toEqual(["p1 p4 p5 p8", "p2 p3 p6 p7"]);
+    expect(show(people(8), 4)).toEqual(["p1 p8", "p2 p7", "p3 p6", "p4 p5"]);
+  });
+
+  it("keeps uneven groups and puts newcomers in the smallest", () => {
+    expect(show(entries("A", "A", "A", "B", null), 2)).toEqual([
+      "p1 p2 p3",
+      "p4 p5",
+    ]);
+  });
+
+  it("keeps the order inside each group through the seeds", () => {
+    const groups = [["x", "y", "z"], ["q"], ["r", "s"]];
+    const order = groupOrder(groups);
+    expect(order).toEqual(["x", "q", "r", "y", "s", "z"]);
+    const list = order.map((id, i) => ({
+      id,
+      seed: i + 1,
+      group: "ABC"[groups.findIndex((group) => group.includes(id))]!,
+    }));
+    expect([...arrangedGroups(list, 3).values()]).toEqual(groups);
+  });
+
+  it("names the group that is too small for the draw", () => {
+    const two = (qualifiersPerGroup: number) =>
+      competition("chess", "groups_knockout", {
+        groupCount: 2,
+        qualifiersPerGroup,
+      });
+    const list = entries("A", "A", "A", "A", "B");
+    expect(drawProblem(two(1), list)).toMatch(/Group B needs at least two/);
+    expect(drawProblem(two(3), entries("A", "A", "A", "B", "B"))).toMatch(
+      /Group B has 2 entries, but 3/,
+    );
+    expect(drawProblem(two(2), entries("A", "A", "A", "B", "B"))).toBeNull();
+  });
+});
+
+describe("Double elimination", () => {
+  const cup = (n: number) =>
+    new Tournament(
+      competition("fifa", "knockout", { elimination: "double" }),
+      n,
+    );
+  const next = (t: Tournament) =>
+    t.matches.find(
+      (match) =>
+        match.status === "scheduled" &&
+        match.sides.every((side) => side.entryId),
+    );
+  const labels = (t: Tournament) =>
+    new Set(
+      t.matches.map((match) => matchLabel(match, knockoutRounds(t.matches))),
+    );
+  /** Up to the final, with the better seed always winning. */
+  const toFinal = (n = 4) => {
+    const t = cup(n);
+    for (let match = next(t); match && match.key !== "KO-F1"; match = next(t)) {
+      const [a, b] = t.sides(match.key).map((id) => Number(id!.slice(1)));
+      t.play(match.key, a! < b! ? 1 : 0, a! < b! ? 0 : 1);
+    }
+    return t;
+  };
+
+  it("puts out exactly those who lose twice, from 3 to 32 players", () => {
+    // The same results every time: a small generator instead of chance.
+    let state = 7;
+    const flip = () =>
+      (state = (state * 1103515245 + 12345) % 2 ** 31) > 2 ** 30;
+    for (let n = 3; n <= 32; n++)
+      for (let time = 0; time < 3; time++) {
+        const t = cup(n);
+        const losses = new Map<string, number>();
+        let played = 0;
+        for (let match = next(t); match; match = next(t)) {
+          const rounds = match.sides.map(({ source }) =>
+            "matchKey" in source ? t.get(source.matchKey).round : 0,
+          );
+          expect(Math.max(...rounds)).toBeLessThan(match.round);
+          const a = flip();
+          const loser = t.sides(match.key)[a ? 1 : 0]!;
+          losses.set(loser, (losses.get(loser) ?? 0) + 1);
+          expect(losses.get(loser)).toBeLessThanOrEqual(2);
+          t.play(match.key, a ? 1 : 0, a ? 0 : 1);
+          played++;
+        }
+        const { complete, placements } = t.placements();
+        expect(complete).toBe(true);
+        expect(placements).toHaveLength(n);
+        const champion = placements.find((row) => row.place === 1)!.entryId;
+        const lost = losses.get(champion) ?? 0;
+        expect(lost).toBeLessThanOrEqual(1);
+        expect(played).toBe(2 * n - 2 + lost);
+        for (const { id } of t.entries)
+          if (id !== champion) expect(losses.get(id)).toBe(2);
+        for (const place of [2, 3])
+          expect(placements.filter((row) => row.place === place)).toHaveLength(
+            1,
+          );
+      }
+  });
+
+  it("ends after one match when the upper player wins the final", () => {
+    const t = toFinal();
+    expect(t.sides("KO-F1")).toEqual(["p1", "p2"]);
+    expect(t.placements().complete).toBe(false);
+    t.play("KO-F1", 1, 0);
+    expect(next(t)).toBeUndefined();
+    expect(t.placements().placements).toEqual([
+      { entryId: "p1", place: 1 },
+      { entryId: "p2", place: 2 },
+      { entryId: "p3", place: 3 },
+      { entryId: "p4", place: 4 },
+    ]);
+  });
+
+  it("plays a second match when the lower player wins the first", () => {
+    const t = toFinal();
+    t.play("KO-F1", 0, 1);
+    expect(t.placements().complete).toBe(false);
+    expect(t.sides("KO-F2")).toEqual(["p1", "p2"]);
+    t.play("KO-F2", 0, 1);
+    expect(t.placements().placements[0]).toEqual({ entryId: "p2", place: 1 });
+    // The upper player can still turn it around.
+    t.play("KO-F2", 1, 0);
+    expect(t.placements().placements[0]).toEqual({ entryId: "p1", place: 1 });
+  });
+
+  it("asks before a correction removes a second match with a score", () => {
+    const t = toFinal();
+    t.play("KO-F1", 0, 1);
+    expect(t.play("KO-F1", 1, 0).discards).toEqual([]);
+    t.play("KO-F1", 0, 1);
+    t.play("KO-F2", 0, 1);
+    const result = t.play("KO-F1", 1, 0);
+    expect(result.discards).toEqual(["KO-F2"]);
+    expect(result.removed).toEqual(["KO-F2"]);
+    expect(t.placements().placements[0]).toEqual({ entryId: "p1", place: 1 });
+  });
+
+  it("repairs both brackets when an early result is corrected", () => {
+    const t = toFinal();
+    // p4 beat p1 after all, so p1 plays on in the lower bracket.
+    const result = t.play("KO-U1-M1", 0, 1);
+    expect(t.sides("KO-U2-M1")[0]).toBe("p4");
+    expect(t.sides("KO-L1-M1")[0]).toBe("p1");
+    expect(result.discards.toSorted()).toEqual([
+      "KO-L1-M1",
+      "KO-L2-M1",
+      "KO-U2-M1",
+    ]);
+    expect(t.sides("KO-F1")).toEqual([null, null]);
+  });
+
+  it("sends nobody to a lower match without an opponent", () => {
+    const t = cup(5);
+    const lower = t.matches.filter((match) => match.key.startsWith("KO-L"));
+    expect(
+      lower.flatMap((match) => match.sides.map((side) => side.source.type)),
+    ).not.toContain("bye");
+    expect(lower).toHaveLength(3);
+  });
+
+  it("names the rounds, whether or not there is a second final", () => {
+    const names = [
+      "Upper quarter-final",
+      "Upper semi-final",
+      "Upper final",
+      "Lower round 1",
+      "Lower round 2",
+      "Lower round 3",
+      "Lower final",
+      "Final",
+    ];
+    const t = toFinal(8);
+    expect(labels(t)).toEqual(new Set(names));
+    t.play("KO-F1", 0, 1);
+    expect(labels(t)).toEqual(new Set([...names, "Final, match 2"]));
+  });
+
+  it("follows groups, with everyone in the upper bracket", () => {
+    const t = new Tournament(
+      competition("table-tennis", "groups_knockout", {
+        groupCount: 3,
+        qualifiersPerGroup: 2,
+        elimination: "double",
+      }),
+      9,
+    );
+    const first = t.matches.filter((match) => match.key.startsWith("KO-U1"));
+    const sources = first.flatMap((match) =>
+      match.sides.map((side) => side.source.type),
+    );
+    expect(sources.filter((type) => type === "group")).toHaveLength(6);
+    expect(sources.filter((type) => type === "bye")).toHaveLength(2);
+    expect(t.matches.some((match) => match.thirdPlace)).toBe(false);
+  });
+
+  it("needs three players", () => {
+    const { config } = cup(3);
+    expect(drawProblem(config, people(2))).toMatch(/at least three/);
+    expect(drawProblem(config, people(3))).toBeNull();
   });
 });
 

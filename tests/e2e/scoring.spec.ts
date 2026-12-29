@@ -95,6 +95,51 @@ test("a FIFA knockout goes to penalties, advances and can be corrected", async (
   ).toBeVisible();
 });
 
+test("the lower player has to win a double elimination final twice", async ({
+  page,
+}) => {
+  await signIn(page);
+  await createCompetition(page, {
+    sport: "FIFA",
+    name: "Double cup",
+    format: "knockout",
+    players: ["Anika Sultana", "Dipto Roy", "Fahim Shahriar"],
+    settings: async () => {
+      await page.getByLabel("Knockout type").selectOption("double");
+    },
+  });
+  const win = async (winner: string, match: string) => {
+    const panel = await openMatch(page, "Double cup", match);
+    await page
+      .getByRole("button", { name: `Goals, ${winner}: one more` })
+      .click();
+    await confirm(
+      page,
+      panel.getByRole("button", { name: "Finalize" }),
+      "Finalize result",
+    );
+    await expect(panel.getByText(`${winner} won`)).toBeVisible();
+  };
+  await win("Dipto Roy", "Dipto Roy v Fahim Shahriar");
+  await win("Anika Sultana", "Anika Sultana v Dipto Roy");
+  await win("Dipto Roy", "Dipto Roy v Fahim Shahriar");
+  const bracket = "/sports/fifa?competition=double-cup&view=bracket";
+  const twice = page.getByText(/has to win the final twice/).first();
+  await page.goto(bracket);
+  await expect(twice).toBeVisible();
+
+  await win("Dipto Roy", "Anika Sultana v Dipto Roy");
+  await page.goto(bracket);
+  await expect(page.getByRole("heading", { name: "Match 2" })).toBeVisible();
+  await expect(twice).toBeHidden();
+  await win("Dipto Roy", "Final, match 2");
+  await page.goto(bracket);
+  await page.screenshot({
+    path: "test-results/visual/double-final.png",
+    fullPage: true,
+  });
+});
+
 test("records a chess result", async ({ page }) => {
   await signIn(page);
   const panel = await openMatch(page, "Chess rapid", "round 4");

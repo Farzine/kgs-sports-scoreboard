@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   addPair,
+  addTeam,
   confirmResults,
   createCompetition,
   makeDraw,
 } from "@/server/competitions";
 import { saveEntry, saveScore } from "@/server/matches";
-import { Competitions, Entries } from "@/server/models";
+import { Competitions, Entries, Teams } from "@/server/models";
 import { toId } from "@/server/records";
+import { loadCompetitions } from "@/server/views";
 import type { NfsRun } from "@/sports/nfs";
 import {
   admin,
@@ -74,6 +76,65 @@ describe("Chess, Swiss", () => {
         link: "javascript:alert(1)",
       }),
     ).rejects.toMatchObject({ code: "invalid" });
+  });
+});
+
+describe("Teams", () => {
+  it("lets one person play for a different team in every competition", async () => {
+    const eventId = await newEvent();
+    const people = await newPeople(eventId, 4);
+    const cup = async (name: string) =>
+      (
+        await createCompetition(admin, {
+          ...competitionInput(eventId, "fifa", "knockout"),
+          name,
+          entryKind: "team",
+        })
+      ).id;
+    const add = (competitionId: string, label: string, ...who: number[]) =>
+      addTeam(admin, {
+        competitionId,
+        label,
+        participantIds: who.map((index) => people[index]!),
+      });
+    const first = await cup("First cup");
+    const second = await cup("Second cup");
+    await add(first, "Falcons", 0, 1);
+    await add(second, "Red kites", 0, 2, 3);
+
+    await expect(add(first, "Eagles", 1, 2)).rejects.toThrow(
+      /already registered/,
+    );
+    await expect(add(first, "falcons", 2, 3)).rejects.toThrow(
+      /already a team falcons/,
+    );
+    await add(first, "Eagles", 2, 3);
+
+    // An entry from the time when an event had a list of teams.
+    const team = await Teams.create({
+      eventId: toId(eventId),
+      name: "Old one",
+    });
+    await Entries.updateOne(
+      { competitionId: toId(first), label: "Eagles" },
+      { label: "", teamId: team._id },
+    );
+    const views = await loadCompetitions(eventId, false);
+    expect(
+      views.map((view) => [
+        view.name,
+        view.entries.map((entry) => [entry.name, entry.people.length]),
+      ]),
+    ).toEqual([
+      [
+        "First cup",
+        [
+          ["Falcons", 2],
+          ["Old one", 2],
+        ],
+      ],
+      ["Second cup", [["Red kites", 3]]],
+    ]);
   });
 });
 

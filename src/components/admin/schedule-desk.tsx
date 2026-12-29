@@ -134,7 +134,7 @@ export function ScheduleTools({
   return (
     <>
       <Button onClick={() => setOpen("fill")}>
-        <Wand2 aria-hidden /> Fill in times
+        <Wand2 aria-hidden /> Plan times again
       </Button>
       <Button variant="secondary" onClick={() => setOpen("add")}>
         <CalendarPlus aria-hidden /> Create match
@@ -142,8 +142,8 @@ export function ScheduleTools({
       <Dialog
         open={open === "fill"}
         onOpenChange={close}
-        title="Fill in times"
-        description="Gives every open match of one competition a time and a place, round by round. You can change single matches afterwards."
+        title="Plan times again"
+        description="The draw has planned every match already. This gives the open matches of one competition new times and places, round by round. Times you set by hand are replaced."
       >
         <FillForm
           competitions={competitions.filter((item) => item.open)}

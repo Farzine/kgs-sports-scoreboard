@@ -18,8 +18,9 @@ import {
 import { Empty } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
-import { plural } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import type { EntryView } from "@/server/views";
+import { GroupBoard } from "./group-board";
 import { OrderList } from "./order-list";
 import { useRun } from "./run";
 
@@ -71,17 +72,23 @@ export function EntriesDesk({
   kind,
   entries,
   people,
-  teams,
   problem,
+  groups,
+  qualifiers,
+  autoGroups,
 }: {
   competition: Target;
   kind: "solo" | "pair" | "team";
   entries: EntryView[];
-  /** People and teams that can still be added. */
+  /** Who can still be added. */
   people: Person[];
-  teams: { id: string; name: string }[];
   /** Why the draw cannot be made yet, or null. */
   problem: string | null;
+  /** Entry ids by group, when the competition starts with groups. */
+  groups: string[][] | null;
+  qualifiers: number;
+  /** The number of groups follows the number of entries. */
+  autoGroups: boolean;
 }) {
   const { run, pending } = useRun();
   const { id: competitionId } = competition;
@@ -91,19 +98,24 @@ export function EntriesDesk({
         title: "Make the draw?",
         body:
           method === "random"
-            ? "Everyone is placed at random. Entries are fixed after this."
-            : "Everyone is placed by their seed, so the best meet late. Entries are fixed after this.",
+            ? `Everyone is placed at random. ${groups ? "The groups you see now are replaced. " : ""}Entries are fixed after this.`
+            : groups
+              ? "The matches are made for the groups as you see them. Entries are fixed after this."
+              : "Everyone is placed by their seed, so the best meet late. Entries are fixed after this.",
         action: "Make the draw",
       },
-      success: "The draw is made",
+      success: "The draw is made and every match has a time",
     });
-  return (
+  const board = groups && entries.length > 0;
+  const desk = (
     <div className="grid items-start gap-8 lg:grid-cols-2">
       <section>
-        <h2 className="mb-3 text-xl">
-          {plural(entries.length, "entry", "entries")}
-        </h2>
-        {entries.length ? (
+        {!board && (
+          <h2 className="mb-3 text-xl">
+            {plural(entries.length, "entry", "entries")}
+          </h2>
+        )}
+        {board ? null : entries.length ? (
           <OrderList
             fixed
             value={entries.map((entry) => entry.id)}
@@ -131,25 +143,37 @@ export function EntriesDesk({
         ) : (
           <Empty>Nobody has entered yet.</Empty>
         )}
-        <div className="mt-6 rounded-lg border border-border bg-card p-4">
+        <div
+          className={cn(
+            "rounded-lg border border-border bg-card p-4",
+            !board && "mt-6",
+          )}
+        >
           <h2 className="text-lg">Draw</h2>
-          <p className="mt-1 mb-4 text-sm text-muted-foreground">
+          <p className="mt-1 mb-2 text-sm text-muted-foreground">
             {problem ??
-              "The numbers above are the seeds. They only matter for a seeded draw."}
+              (groups
+                ? "Use the groups as they are, or let chance decide."
+                : "The numbers above are the seeds. They only matter for a seeded draw.")}
+          </p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            The draw makes every match and plans its time and place, from the
+            start in the settings. You can change them on the Schedule page.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button
+              variant={groups ? "secondary" : "primary"}
               disabled={problem !== null || pending}
               onClick={() => draw("random")}
             >
               <Shuffle aria-hidden /> Draw at random
             </Button>
             <Button
-              variant="secondary"
+              variant={groups ? "primary" : "secondary"}
               disabled={problem !== null || pending}
               onClick={() => draw("seeded")}
             >
-              Draw by seed
+              {groups ? "Draw with these groups" : "Draw by seed"}
             </Button>
           </div>
         </div>
@@ -162,26 +186,48 @@ export function EntriesDesk({
               ? "Add a pair"
               : "Add a team"}
         </h2>
-        {kind === "solo" ? (
-          <AddPeople competitionId={competitionId} people={people} />
-        ) : kind === "pair" ? (
+        {kind === "pair" ? (
           <AddPair competitionId={competitionId} people={people} />
         ) : (
-          <AddTeam competitionId={competitionId} teams={teams} />
+          <AddPeople
+            competitionId={competitionId}
+            people={people}
+            team={kind === "team"}
+          />
         )}
       </section>
     </div>
   );
+  if (!board) return desk;
+  return (
+    <div className="space-y-8">
+      <GroupBoard
+        competitionId={competitionId}
+        groups={groups}
+        names={Object.fromEntries(
+          entries.map((entry) => [entry.id, entry.name]),
+        )}
+        qualifiers={qualifiers}
+        auto={autoGroups}
+        drawn={false}
+      />
+      {desk}
+    </div>
+  );
 }
 
+/** Chooses people who each get an entry, or who enter together as a team. */
 function AddPeople({
   competitionId,
   people,
+  team,
 }: {
   competitionId: string;
   people: Person[];
+  team: boolean;
 }) {
   const { run, pending } = useRun();
+  const [label, setLabel] = useState("");
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const found = people.filter((person) =>
@@ -203,13 +249,36 @@ function AddPeople({
     <form
       onSubmit={async (event) => {
         event.preventDefault();
-        const result = await run(
-          () => addEntriesAction({ competitionId, participantIds: ids }),
-          { success: `${plural(ids.length, "player")} added` },
+        const entry = { competitionId, participantIds: ids };
+        const result = await run<unknown>(
+          () =>
+            team ? addTeamAction({ ...entry, label }) : addEntriesAction(entry),
+          {
+            success: team
+              ? `${label} added`
+              : `${plural(ids.length, "player")} added`,
+          },
         );
-        if (result?.ok) setChosen([]);
+        if (!result?.ok) return;
+        setChosen([]);
+        setLabel("");
       }}
     >
+      {team && (
+        <Field label="Name of the team" className="mb-4">
+          {(props) => (
+            <Input
+              {...props}
+              required
+              minLength={2}
+              maxLength={60}
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              autoComplete="off"
+            />
+          )}
+        </Field>
+      )}
       <div className="mb-3 flex gap-3">
         <Input
           type="search"
@@ -256,7 +325,9 @@ function AddPeople({
         pending={pending}
         disabled={!ids.length}
       >
-        Add {plural(ids.length, "player")}
+        {team
+          ? `Add team with ${plural(ids.length, "player")}`
+          : `Add ${plural(ids.length, "player")}`}
       </Button>
     </form>
   );
@@ -342,55 +413,11 @@ function AddPair({
   );
 }
 
-function AddTeam({
-  competitionId,
-  teams,
-}: {
-  competitionId: string;
-  teams: { id: string; name: string }[];
-}) {
-  const { run, pending } = useRun();
-  if (!teams.length)
-    return (
-      <Empty>
-        No team is left to add. Create teams on the participants page.
-      </Empty>
-    );
-  return (
-    <form
-      className="flex items-end gap-3 rounded-lg border border-border bg-card p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const teamId = String(new FormData(event.currentTarget).get("team"));
-        void run(() => addTeamAction({ competitionId, teamId }), {
-          success: "Team added",
-        });
-      }}
-    >
-      <Field label="Team" className="flex-1">
-        {(props) => (
-          <Select {...props} name="team">
-            {teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Button type="submit" pending={pending}>
-        Add team
-      </Button>
-    </form>
-  );
-}
-
-/** Swaps two players of the first knockout round before anything is played. */
+/** Swaps two places of the first knockout round before it is played. */
 export function SwapPlayers({
   places,
 }: {
   places: {
-    entryId: string;
     name: string;
     matchId: string;
     version: number;
@@ -398,8 +425,8 @@ export function SwapPlayers({
   }[];
 }) {
   const { run, pending } = useRun();
-  const options = places.map((place) => (
-    <option key={place.entryId} value={place.entryId}>
+  const options = places.map((place, index) => (
+    <option key={`${place.matchId}${place.side}`} value={index}>
       {place.name}
     </option>
   ));
@@ -409,14 +436,15 @@ export function SwapPlayers({
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        const from = places.find((place) => place.entryId === data.get("one"))!;
+        const from = places[Number(data.get("one"))]!;
+        const to = places[Number(data.get("two"))]!;
         void run(
           () =>
             swapPlayersAction({
               matchId: from.matchId,
               version: from.version,
               side: from.side,
-              entryId: String(data.get("two")),
+              other: { matchId: to.matchId, side: to.side },
             }),
           { success: "Players swapped" },
         );
@@ -431,7 +459,7 @@ export function SwapPlayers({
       </Field>
       <Field label="with" className="min-w-40 flex-1">
         {(props) => (
-          <Select {...props} name="two" defaultValue={places[1]?.entryId}>
+          <Select {...props} name="two" defaultValue={1}>
             {options}
           </Select>
         )}

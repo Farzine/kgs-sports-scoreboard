@@ -1,0 +1,350 @@
+"use client";
+
+import { GripVertical, Minus, Plus, Trash2 } from "lucide-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { arrangeGroupsAction, removeEntryAction } from "@/app/admin/actions";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/field";
+import { cn, plural } from "@/lib/utils";
+import { assignGroups, groupName, groupOrder } from "@/tournament/draw";
+import { useRun } from "./run";
+
+interface Place {
+  group: number;
+  /** Position among the others in the group. */
+  index: number;
+}
+
+const MOST_GROUPS = 16;
+/** Closer than this to the top or bottom of the screen, the page scrolls. */
+const EDGE = 90;
+
+/**
+ * Who plays in which group. Drag by mouse or touch, use the arrow keys on a
+ * handle, or choose the group from the list. Every change is saved at once.
+ */
+export function GroupBoard({
+  competitionId,
+  groups: saved,
+  names,
+  qualifiers,
+  drawn,
+  auto = false,
+}: {
+  competitionId: string;
+  /** Entry ids by group, in order. */
+  groups: string[][];
+  names: Record<string, string>;
+  /** Places that go through per group. */
+  qualifiers: number;
+  drawn: boolean;
+  /** The number of groups still follows the number of entries. */
+  auto?: boolean;
+}) {
+  const { run, pending } = useRun();
+  /** Shown instead of what is stored while changes are on their way. */
+  const [draft, setDraft] = useState<string[][] | null>(null);
+  const [saving, setSaving] = useState(0);
+  const saves = useRef(0);
+  const stored = JSON.stringify(saved);
+  const [seen, setSeen] = useState(stored);
+  // News from the server replaces the draft, unless a newer change is under
+  // way. Dropping it any earlier would show the old groups for a moment, and
+  // a quick second click would start from those.
+  if (stored !== seen) {
+    setSeen(stored);
+    if (!saving) setDraft(null);
+  }
+  const groups = draft ?? saved;
+
+  const [drag, setDrag] = useState<{ id: string; over: Place } | null>(null);
+  const pointer = useRef({ x: 0, y: 0 });
+  const label = useRef<HTMLDivElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const [message, setMessage] = useState("");
+  const focus = useRef<string | null>(null);
+
+  // A handle that moved to another group is a new element.
+  useEffect(() => {
+    if (!focus.current) return;
+    document.getElementById(`handle-${focus.current}`)?.focus();
+    focus.current = null;
+  }, [groups]);
+
+  async function save(next: string[][]) {
+    if (JSON.stringify(next) === JSON.stringify(groups)) return;
+    const mine = ++saves.current;
+    setDraft(next);
+    setSaving((count) => count + 1);
+    const result = await run(() =>
+      arrangeGroupsAction({ competitionId, groups: next }),
+    );
+    setSaving((count) => count - 1);
+    if (!result?.ok && mine === saves.current) setDraft(null);
+  }
+
+  function move(id: string, { group, index }: Place) {
+    const next = groups.map((members) => members.filter((one) => one !== id));
+    next[group]!.splice(index, 0, id);
+    setMessage(
+      `${names[id]} is number ${index + 1} in group ${groupName(group)}.`,
+    );
+    void save(next);
+  }
+
+  const resize = (count: number) =>
+    save([...assignGroups(groupOrder(groups), count).values()]);
+
+  /** The place under the pointer, or null outside the groups. */
+  function placeAt(id: string): Place | null {
+    const { x, y } = pointer.current;
+    // Looks through the menu at the bottom of a phone.
+    const target = document
+      .elementsFromPoint(x, y)
+      .map((element) => element.closest<HTMLElement>("[data-group]"))
+      .find((element) => element && board.current?.contains(element));
+    if (!target) return null;
+    const rows = [...target.querySelectorAll<HTMLElement>("[data-entry]")];
+    return {
+      group: Number(target.dataset.group),
+      index: rows.filter((row) => {
+        const box = row.getBoundingClientRect();
+        return row.dataset.entry !== id && y > box.top + box.height / 2;
+      }).length,
+    };
+  }
+
+  function follow(id: string) {
+    if (label.current)
+      label.current.style.translate = `${pointer.current.x + 12}px ${pointer.current.y - 22}px`;
+    const over = placeAt(id);
+    if (over)
+      setDrag((now) =>
+        now && (now.over.group !== over.group || now.over.index !== over.index)
+          ? { id, over }
+          : now,
+      );
+  }
+
+  // Groups below the screen are reached by holding the player near its edge.
+  const dragged = drag?.id;
+  const scrolled = useEffectEvent(follow);
+  useEffect(() => {
+    if (!dragged) return;
+    let frame = requestAnimationFrame(function scroll() {
+      const { y } = pointer.current;
+      const by = y < EDGE ? -10 : y > window.innerHeight - EDGE ? 10 : 0;
+      if (by) {
+        window.scrollBy({ top: by, behavior: "instant" });
+        scrolled(dragged);
+      }
+      frame = requestAnimationFrame(scroll);
+    });
+    const cancel = (event: globalThis.KeyboardEvent) =>
+      event.key === "Escape" && setDrag(null);
+    window.addEventListener("keydown", cancel);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", cancel);
+    };
+  }, [dragged]);
+
+  const handle = (id: string, at: Place) => ({
+    onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+      if (event.button !== 0) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      pointer.current = { x: event.clientX, y: event.clientY };
+      setDrag({ id, over: at });
+    },
+    onPointerMove(event: PointerEvent) {
+      if (!drag) return;
+      pointer.current = { x: event.clientX, y: event.clientY };
+      follow(id);
+    },
+    onPointerUp(event: PointerEvent) {
+      pointer.current = { x: event.clientX, y: event.clientY };
+      if (drag) move(id, placeAt(id) ?? drag.over);
+      setDrag(null);
+    },
+    onPointerCancel: () => setDrag(null),
+    onKeyDown(event: KeyboardEvent) {
+      const { group, index } = at;
+      const to: Record<string, Place> = {
+        ArrowUp: { group, index: index - 1 },
+        ArrowDown: { group, index: index + 1 },
+        ArrowLeft: { group: group - 1, index },
+        ArrowRight: { group: group + 1, index },
+      };
+      const place = to[event.key];
+      if (!place) return;
+      event.preventDefault();
+      const target = groups[place.group];
+      if (!target) return;
+      const last = target.length - (place.group === group ? 1 : 0);
+      if (place.index < 0 || (place.group === group && place.index > last))
+        return;
+      focus.current = id;
+      move(id, { ...place, index: Math.min(place.index, last) });
+    },
+  });
+
+  const total = groups.flat().length;
+  // Once drawn, every group must stay big enough to play.
+  const canGrow =
+    groups.length < MOST_GROUPS &&
+    (!drawn ||
+      Math.floor(total / (groups.length + 1)) >= Math.max(2, qualifiers));
+
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div>
+          <h2 className="text-xl">Groups</h2>
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+            {plural(total, "entry", "entries")}. Drag a player by the dots to
+            another place or group. The best {qualifiers} of each group go to
+            the knockout.
+            {drawn &&
+              " You can change this until the first score is entered. Groups of another size get a new schedule."}
+            {auto &&
+              " Their number follows the number of entries until you change something here."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="Fewer groups"
+            disabled={groups.length <= 1}
+            onClick={() => resize(groups.length - 1)}
+          >
+            <Minus />
+          </Button>
+          <output className="min-w-20 text-center font-semibold">
+            {plural(groups.length, "group")}
+          </output>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label="More groups"
+            disabled={!canGrow}
+            onClick={() => resize(groups.length + 1)}
+          >
+            <Plus />
+          </Button>
+        </div>
+      </div>
+      <div
+        ref={board}
+        className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {groups.map((members, group) => {
+          const others = members.filter((id) => id !== drag?.id);
+          const line = drag?.over.group === group ? drag.over.index : -1;
+          return (
+            <section
+              key={group}
+              data-group={group}
+              aria-label={`Group ${groupName(group)}`}
+              className={cn(
+                "rounded-lg border border-border bg-card",
+                line >= 0 && "border-primary",
+              )}
+            >
+              <h3 className="flex items-baseline justify-between border-b border-border px-4 py-2.5 text-lg">
+                Group {groupName(group)}
+                <span className="font-sans text-sm font-normal text-muted-foreground">
+                  {plural(members.length, "entry", "entries")}
+                </span>
+              </h3>
+              <ol className="min-h-14 py-1">
+                {members.map((id, index) => (
+                  <li
+                    key={id}
+                    data-entry={id}
+                    className={cn(
+                      "flex items-center border-y-2 border-transparent pr-1",
+                      id === drag?.id && "opacity-40",
+                      line >= 0 && id === others[line] && "border-t-primary",
+                      line >= others.length &&
+                        id === others.at(-1) &&
+                        "border-b-primary",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      id={`handle-${id}`}
+                      aria-label={`Move ${names[id]}`}
+                      title="Drag, or use the arrow keys"
+                      className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground active:cursor-grabbing"
+                      {...handle(id, { group, index })}
+                    >
+                      <GripVertical className="size-5" aria-hidden />
+                    </button>
+                    <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-tight font-medium">
+                      {names[id]}
+                    </span>
+                    <Select
+                      aria-label={`Group of ${names[id]}`}
+                      className="w-17 shrink-0"
+                      value={group}
+                      onChange={(event) => {
+                        const to = Number(event.target.value);
+                        move(id, { group: to, index: groups[to]!.length });
+                      }}
+                    >
+                      {groups.map((_, to) => (
+                        <option key={to} value={to}>
+                          {groupName(to)}
+                        </option>
+                      ))}
+                    </Select>
+                    {!drawn && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        disabled={pending}
+                        aria-label={`Remove ${names[id]}`}
+                        onClick={() =>
+                          run(() =>
+                            removeEntryAction({ competitionId, entryId: id }),
+                          )
+                        }
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          );
+        })}
+      </div>
+      <p role="status" className="sr-only">
+        {message}
+      </p>
+      {drag && (
+        <div
+          ref={(node) => {
+            label.current = node;
+            if (node)
+              node.style.translate = `${pointer.current.x + 12}px ${pointer.current.y - 22}px`;
+          }}
+          aria-hidden
+          className="pointer-events-none fixed top-0 left-0 z-50 rounded-md border border-primary bg-popover px-3 py-2 text-sm font-semibold"
+        >
+          {names[drag.id]}
+        </div>
+      )}
+    </section>
+  );
+}

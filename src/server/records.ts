@@ -66,7 +66,12 @@ export function toCompetitionData(doc: CompetitionDoc): CompetitionData {
     format: doc.format,
     // Rules added after a competition was created fall back to the default.
     rules: { ...sports[doc.sport].defaultRules, ...(doc.rules as object) },
-    structure: doc.structure,
+    // Older competitions do not have these settings.
+    structure: {
+      ...doc.structure,
+      elimination: doc.structure.elimination ?? "single",
+      autoGroups: doc.structure.autoGroups ?? false,
+    },
     tieDecisions: doc.tieDecisions ?? {},
   };
 }

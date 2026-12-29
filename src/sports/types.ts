@@ -121,6 +121,8 @@ export interface SportModule<Rules = Any, Score = Any, Entry = Any> {
   scoredNoun: string;
   minorNoun: string;
   formats: readonly [Format, ...Format[]];
+  /** Its knockout can also be played as a double elimination. */
+  doubleElimination?: true;
   tiebreakers: readonly Tiebreaker[];
   points: { win: number; draw: number; loss: number };
   rulesSchema: z.ZodType<Rules>;

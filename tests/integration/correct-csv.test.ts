@@ -23,7 +23,7 @@ const person = (line: number, name: string, rest: object = {}) => ({
   name,
   department: "",
   email: "",
-  team: "",
+  designation: "",
   status: "registered",
   ...rest,
 });
@@ -36,7 +36,7 @@ it("returns corrected people, shows what changed and saves nothing", async () =>
   const eventId = await newEvent();
   await importParticipants(admin, {
     eventId,
-    text: "name,department,team\nEarly Bird,Design,Red kites",
+    text: "name,department\nEarly Bird,Design",
   });
   fetchMock.mockResolvedValue(
     answer({
@@ -44,12 +44,12 @@ it("returns corrected people, shows what changed and saves nothing", async () =>
         person(3, "Nadia Islam", {
           department: "Design",
           email: "nadia@example.com",
-          team: "Red kites",
+          designation: "Designer",
           status: "confirmed",
         }),
         person(4, "Karim Uddin", { department: "QA" }),
         person(5, "Omar Faruk"),
-        person(7, "Rafi Khan", { department: "Falcons", team: "Web" }),
+        person(7, "Rafi Khan", { department: "Lead", designation: "Web" }),
         // Not a line of the file, and a value the import would refuse.
         person(99, "Made Up"),
         person(6, "Lina Das", { email: "not-an-address" }),
@@ -59,13 +59,13 @@ it("returns corrected people, shows what changed and saves nothing", async () =>
   const result = await correctCsv(admin, {
     eventId,
     text: [
-      "\uFEFFFull name;Dept;Mail;Team;Coming",
+      "\uFEFFFull name;Dept;Mail;Title;Coming",
       ";;;;",
-      "NADIA ISLAM;design;nadia@example,com;red kite;yes",
+      "NADIA ISLAM;design;nadia@example,com;designer;yes",
       "Karim Uddin;QA;;;",
       "Omar Faruk;;01711 000000;;",
       "Lina Das;;not-an-address;;",
-      "Rafi Khan;Web;;Falcons;",
+      "Rafi Khan;Web;;Lead;",
     ].join("\r\n"),
   });
 
@@ -74,16 +74,16 @@ it("returns corrected people, shows what changed and saves nothing", async () =>
       line: 3,
       name: "Nadia Islam",
       changed: true,
-      original: "NADIA ISLAM;design;nadia@example,com;red kite;yes",
+      original: "NADIA ISLAM;design;nadia@example,com;designer;yes",
     },
     { line: 4, name: "Karim Uddin", changed: false },
     // Dropping something counts as a change too.
     { line: 5, name: "Omar Faruk", changed: true },
     // Swapped columns hold the same text, so a person needs the line to see it.
-    { line: 7, changed: false, original: "Rafi Khan;Web;;Falcons;" },
+    { line: 7, changed: false, original: "Rafi Khan;Web;;Lead;" },
   ]);
   expect(result.leftOut).toEqual([
-    { line: 1, text: "Full name;Dept;Mail;Team;Coming" },
+    { line: 1, text: "Full name;Dept;Mail;Title;Coming" },
     { line: 6, text: "Lina Das;;not-an-address;;" },
   ]);
   const { participants } = await listParticipants(admin, eventId);
@@ -99,7 +99,6 @@ it("returns corrected people, shows what changed and saves nothing", async () =>
   });
   expect(JSON.parse(body.messages[1].content)).toMatchObject({
     departments: ["Design"],
-    teams: ["Red kites"],
     lines: expect.arrayContaining(["4: Karim Uddin;QA;;;"]),
   });
 });

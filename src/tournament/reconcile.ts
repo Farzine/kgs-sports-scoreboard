@@ -5,6 +5,7 @@ import { pairSwissRound } from "./swiss";
 import {
   hasProgress,
   loserOf,
+  newMatch,
   sameEntries,
   winnerOf,
   type CompetitionData,
@@ -136,6 +137,39 @@ export function reconcile(
         match.result = null;
       }
     }
+    reconcileFinal();
+  }
+
+  /**
+   * Double elimination: the player from the lower bracket has to win twice. A
+   * second match exists only after they won the first.
+   */
+  function reconcileFinal() {
+    const first = matches.get("KO-F1");
+    const second = matches.get("KO-F2");
+    const level =
+      first?.status === "completed" && first.result?.outcome === "b";
+    if (second && !level) remove(second);
+    if (level && !second)
+      matches.set(
+        "KO-F2",
+        newMatch({
+          key: "KO-F2",
+          stage: "knockout",
+          round: first.round + 1,
+          position: 1,
+          sides: [
+            {
+              source: { type: "loser", matchKey: "KO-F1" },
+              entryId: loserOf(first),
+            },
+            {
+              source: { type: "winner", matchKey: "KO-F1" },
+              entryId: winnerOf(first),
+            },
+          ],
+        }),
+      );
   }
 
   /** Finishing order of every group that is complete and has no open tie. */

@@ -177,14 +177,18 @@ export function buildCompetition(
 
   const raw = matchDocs.map(matchData);
   const lastRound = knockoutRounds(raw);
+  const knockoutLabels = raw
+    .filter((match) => match.stage === "knockout")
+    .map((match) => ({
+      match,
+      label: matchLabel(match, lastRound).toLowerCase(),
+    }));
   const numbers = new Map(
-    raw
-      .filter((match) => match.stage === "knockout")
-      .map((match) => {
-        const label = matchLabel(match, lastRound).toLowerCase();
-        const alone = match.thirdPlace || match.round === lastRound;
-        return [match.key, alone ? label : `${label} ${match.position}`];
-      }),
+    knockoutLabels.map(({ match, label }) => {
+      const alone =
+        knockoutLabels.filter((item) => item.label === label).length === 1;
+      return [match.key, alone ? label : `${label} ${match.position}`];
+    }),
   );
 
   const roundCount =
@@ -276,7 +280,8 @@ export function buildCompetition(
       rows: computeStandings(data, [...names.keys()], swiss, "swiss"),
     });
   const groups = Map.groupBy(
-    entries.filter((entry) => entry.group),
+    // Groups can be arranged before the draw, which is not public yet.
+    entries.filter((entry) => entry.group && raw.length),
     (entry) => entry.group!,
   );
   for (const [group, members] of [...groups].sort(([x], [y]) =>
@@ -314,7 +319,7 @@ export function buildCompetition(
     matchMinutes: doc.matchMinutes,
     rulesText: sport.describeRules(data.rules, doc.format),
     rules: data.rules,
-    structure: doc.structure,
+    structure: data.structure,
     allowRepeatEntries: doc.allowRepeatEntries,
     entries,
     matches,

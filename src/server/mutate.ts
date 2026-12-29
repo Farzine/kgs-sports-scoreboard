@@ -21,6 +21,7 @@ import {
   type TeamDoc,
 } from "./models";
 import { authorize, type Permission } from "./permissions";
+import { planNewMatches } from "./schedule";
 import {
   byId,
   entryName,
@@ -185,6 +186,7 @@ export async function mutateCompetition<T>(
 
       const result = await work(context);
       const ties = settle(context, original, confirmed);
+      await planNewMatches(context);
       await save(context, original);
 
       if (audits.length)

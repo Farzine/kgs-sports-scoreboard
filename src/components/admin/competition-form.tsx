@@ -43,7 +43,7 @@ import { useRun } from "./run";
 
 const FORMAT_HELP: Record<Format, string> = {
   groups_knockout: "Small leagues first, then the best of each group play on.",
-  knockout: "Whoever loses is out.",
+  knockout: "One bracket from the first round to the final.",
   round_robin: "Everyone meets everyone. The table decides.",
   swiss: "A set number of rounds against people with a similar score.",
   rounds:
@@ -142,9 +142,15 @@ export function CompetitionForm({
       structure: defaultStructure(engine.points, [...engine.tiebreakers]),
     },
   });
-  const [format, cutMode, scoring] = useWatch({
+  const [format, autoGroups, elimination, cutMode, scoring] = useWatch({
     control: form.control,
-    name: ["format", "structure.cut.mode", "rules.scoring"],
+    name: [
+      "format",
+      "structure.autoGroups",
+      "structure.elimination",
+      "structure.cut.mode",
+      "rules.scoring",
+    ],
   });
 
   const tools: Tools = {
@@ -152,6 +158,7 @@ export function CompetitionForm({
     error: (name) =>
       (get(form.formState.errors, name) as FieldError | undefined)?.message,
   };
+  const knockout = format === "groups_knockout" || format === "knockout";
   const league = ["groups_knockout", "round_robin", "swiss"].includes(format);
 
   return (
@@ -184,11 +191,11 @@ export function CompetitionForm({
           {...tools}
           name="venue"
           label="Where it is played"
-          hint="For example Console 1 or the lounge."
+          hint="Name every table, with commas between them: Table 1, Table 2. That many matches run side by side."
         />
         <Field
           label="Start"
-          hint="In the timezone of the event."
+          hint="In the timezone of the event. Empty means 10:00 AM on its day."
           error={tools.error("startsAt")}
         >
           {(props) => (
@@ -210,7 +217,7 @@ export function CompetitionForm({
           {...tools}
           name="matchMinutes"
           label="Minutes per match"
-          hint="Used to plan the schedule and to find overlaps."
+          hint="The draw plans every match with this. Changing the start, minutes or place plans them again until play starts."
           min={1}
           max={480}
         />
@@ -246,13 +253,20 @@ export function CompetitionForm({
         </Pick>
         {format === "groups_knockout" && (
           <>
-            <Num
+            <Tick
               {...tools}
-              name="structure.groupCount"
-              label="Groups"
-              min={1}
-              max={16}
+              name="structure.autoGroups"
+              label="Choose the number of groups by the number of entries"
             />
+            {!autoGroups && (
+              <Num
+                {...tools}
+                name="structure.groupCount"
+                label="Groups"
+                min={1}
+                max={16}
+              />
+            )}
             <Num
               {...tools}
               name="structure.qualifiersPerGroup"
@@ -278,7 +292,22 @@ export function CompetitionForm({
             label="Everyone meets twice"
           />
         )}
-        {(format === "groups_knockout" || format === "knockout") && (
+        {knockout && engine.doubleElimination && (
+          <Pick
+            {...tools}
+            name="structure.elimination"
+            label="Knockout type"
+            hint={
+              elimination === "double"
+                ? "A first loss moves a player to the lower bracket, a second one puts them out. In the final, the player from the lower bracket has to win twice."
+                : "One loss and a player is out."
+            }
+          >
+            <option value="single">Single elimination</option>
+            <option value="double">Double elimination</option>
+          </Pick>
+        )}
+        {knockout && elimination === "single" && (
           <Tick
             {...tools}
             name="structure.thirdPlace"

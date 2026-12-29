@@ -140,7 +140,7 @@ export function EventDesk({
                     run(() => deleteEventAction({ eventId: event.id }), {
                       ask: {
                         title: `Delete ${event.title}?`,
-                        body: "Its participants and teams are deleted too. This works only for an event without competitions. Archive the others.",
+                        body: "Its participants are deleted too. This works only for an event without competitions. Archive the others.",
                         action: "Delete event",
                         danger: true,
                       },

@@ -1,16 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, Upload, UserPlus, Users } from "lucide-react";
+import { Download, Upload, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   createParticipantAction,
-  createTeamAction,
   deleteParticipantAction,
-  deleteTeamAction,
-  renameTeamAction,
   updateParticipantAction,
 } from "@/app/admin/actions";
 import { Empty } from "@/components/site/section";
@@ -20,8 +17,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/field";
 import { PARTICIPANT_STATUS_LABELS } from "@/lib/constants";
 import { participantFields } from "@/lib/schemas";
-import { plural } from "@/lib/utils";
-import type { ParticipantRow, TeamRow } from "@/server/participants";
+import type { ParticipantRow } from "@/server/participants";
 import { ImportForm } from "./import-form";
 import { useRun } from "./run";
 
@@ -33,15 +29,11 @@ const TONE = {
 } as const;
 
 type Open =
-  | { kind: "person"; person?: ParticipantRow }
-  | { kind: "import" }
-  | { kind: "teams" }
-  | null;
+  { kind: "person"; person?: ParticipantRow } | { kind: "import" } | null;
 
 export function ParticipantDesk({
   eventId,
   people,
-  teams,
   departments,
   canManage,
   canCorrect,
@@ -50,7 +42,6 @@ export function ParticipantDesk({
   eventId: string;
   /** Already filtered. */
   people: ParticipantRow[];
-  teams: TeamRow[];
   departments: string[];
   canManage: boolean;
   /** AI correction of CSV files is set up. */
@@ -80,12 +71,6 @@ export function ParticipantDesk({
               <Download aria-hidden /> Export CSV
             </a>
           </Button>
-          <Button
-            variant="secondary"
-            onClick={() => setOpen({ kind: "teams" })}
-          >
-            <Users aria-hidden /> Teams
-          </Button>
         </div>
       )}
       {!people.length && (
@@ -114,7 +99,7 @@ export function ParticipantDesk({
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{row.name}</p>
                   <p className="truncate text-sm text-muted-foreground">
-                    {[row.department, row.team, row.email]
+                    {[row.designation, row.department, row.email]
                       .filter(Boolean)
                       .join(", ") || "No department"}
                   </p>
@@ -153,7 +138,6 @@ export function ParticipantDesk({
           key={person?.id}
           eventId={eventId}
           person={person}
-          teams={teams}
           departments={departments}
           close={close}
         />
@@ -167,14 +151,6 @@ export function ParticipantDesk({
       >
         <ImportForm eventId={eventId} canCorrect={canCorrect} />
       </Dialog>
-      <Dialog
-        open={open?.kind === "teams"}
-        onOpenChange={close}
-        title="Teams"
-        description="Teams can enter competitions that are played in teams. Choose the members in their own details."
-      >
-        <TeamList eventId={eventId} teams={teams} />
-      </Dialog>
     </>
   );
 }
@@ -182,13 +158,11 @@ export function ParticipantDesk({
 function PersonForm({
   eventId,
   person,
-  teams,
   departments,
   close,
 }: {
   eventId: string;
   person?: ParticipantRow;
-  teams: TeamRow[];
   departments: string[];
   close: () => void;
 }) {
@@ -198,9 +172,9 @@ function PersonForm({
     defaultValues: {
       name: person?.name ?? "",
       department: person?.department ?? "",
+      designation: person?.designation ?? "",
       email: person?.email ?? "",
       imageUrl: person?.imageUrl ?? "",
-      teamId: person?.teamId ?? null,
       status: person?.status ?? "registered",
     },
   });
@@ -221,7 +195,13 @@ function PersonForm({
         if (person) close();
         // Ready for the next person, who is often from the same department.
         else {
-          form.reset({ ...values, name: "", email: "", imageUrl: "" });
+          form.reset({
+            ...values,
+            name: "",
+            designation: "",
+            email: "",
+            imageUrl: "",
+          });
           form.setFocus("name");
         }
       })}
@@ -249,21 +229,16 @@ function PersonForm({
             </>
           )}
         </Field>
-        <Field label="Team">
+        <Field
+          label="Designation (optional)"
+          error={errors.designation?.message}
+        >
           {(props) => (
-            <Select
+            <Input
               {...props}
-              {...form.register("teamId", {
-                setValueAs: (value) => value || null,
-              })}
-            >
-              <option value="">No team</option>
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </Select>
+              {...form.register("designation")}
+              autoComplete="off"
+            />
           )}
         </Field>
       </div>
@@ -333,89 +308,5 @@ function PersonForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-function TeamList({ eventId, teams }: { eventId: string; teams: TeamRow[] }) {
-  const { run, pending } = useRun();
-  const [name, setName] = useState("");
-  return (
-    <div className="space-y-5">
-      <form
-        className="flex items-end gap-3"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const result = await run(() => createTeamAction({ eventId, name }), {
-            success: `${name} was added`,
-          });
-          if (result?.ok) setName("");
-        }}
-      >
-        <Field label="New team" className="flex-1">
-          {(props) => (
-            <Input
-              {...props}
-              value={name}
-              required
-              onChange={(event) => setName(event.target.value)}
-            />
-          )}
-        </Field>
-        <Button type="submit" pending={pending}>
-          Add
-        </Button>
-      </form>
-      <ul className="divide-y divide-border">
-        {teams.map((team) => (
-          <li key={team.id}>
-            <form
-              className="flex items-center gap-2 py-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const next = String(
-                  new FormData(event.currentTarget).get("name"),
-                );
-                if (next !== team.name)
-                  void run(
-                    () => renameTeamAction({ teamId: team.id, name: next }),
-                    { success: "Name saved" },
-                  );
-              }}
-            >
-              <Input
-                name="name"
-                defaultValue={team.name}
-                aria-label={`Name of ${team.name}`}
-                className="flex-1"
-              />
-              <span className="w-24 text-right text-sm text-muted-foreground">
-                {plural(team.members, "member")}
-              </span>
-              <Button type="submit" variant="ghost" disabled={pending}>
-                Save
-              </Button>
-              <Button
-                variant="danger"
-                disabled={pending}
-                aria-label={`Delete ${team.name}`}
-                onClick={() =>
-                  run(() => deleteTeamAction({ teamId: team.id }), {
-                    ask: {
-                      title: `Delete ${team.name}?`,
-                      body: "The members stay registered, without a team.",
-                      action: "Delete team",
-                      danger: true,
-                    },
-                    success: `${team.name} was deleted`,
-                  })
-                }
-              >
-                Delete
-              </Button>
-            </form>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

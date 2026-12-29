@@ -162,6 +162,7 @@ export const tableTennis: SportModule<TableTennisRules, TableTennisScore> = {
   scoredNoun: "Games",
   minorNoun: "Points",
   formats: ["groups_knockout", "knockout", "round_robin"],
+  doubleElimination: true,
   tiebreakers: ["headToHead", "difference", "minorDifference", "wins"],
   points: { win: 2, draw: 0, loss: 1 },
   rulesSchema,

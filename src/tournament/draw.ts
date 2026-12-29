@@ -10,6 +10,15 @@ import {
 
 export const groupName = (index: number) => String.fromCharCode(65 + index);
 
+/**
+ * How many groups suit this many entries: at least three in each, one more
+ * than go through, and a number that fills the knockout without byes.
+ */
+export function suggestedGroups(count: number, qualifiers: number) {
+  const size = Math.max(3, qualifiers + 1);
+  return [16, 8, 4, 2].find((groups) => count >= groups * size) ?? 1;
+}
+
 /** Spreads seeds over groups: A B C D, then D C B A, and so on. */
 export function assignGroups(entryIds: string[], groupCount: number) {
   const groups = new Map<string, string[]>();
@@ -21,6 +30,36 @@ export function assignGroups(entryIds: string[], groupCount: number) {
     groups.get(groupName(group))!.push(id);
   }
   return groups;
+}
+
+/**
+ * The groups an organiser has arranged, in seed order. Entries without a group
+ * join the smallest one. Without any arrangement the seeds are spread.
+ */
+export function arrangedGroups(entries: EntryData[], groupCount: number) {
+  const sorted = entries.toSorted((x, y) => x.seed - y.seed);
+  const groups = assignGroups([], groupCount);
+  const placed = sorted.filter((entry) => groups.has(entry.group ?? ""));
+  if (!placed.length)
+    return assignGroups(
+      sorted.map((entry) => entry.id),
+      groupCount,
+    );
+  for (const entry of placed) groups.get(entry.group!)!.push(entry.id);
+  for (const entry of sorted)
+    if (!placed.includes(entry))
+      [...groups.values()]
+        .reduce((x, y) => (y.length < x.length ? y : x))
+        .push(entry.id);
+  return groups;
+}
+
+/** Everyone in seed order: the first of every group, then the second. */
+export function groupOrder(groups: string[][]) {
+  const longest = Math.max(0, ...groups.map((members) => members.length));
+  return Array.from({ length: longest }, (_, place) =>
+    groups.flatMap((members) => members[place] ?? []),
+  ).flat();
 }
 
 /** Everyone meets everyone. Each round lists the pairs that can run at once. */
@@ -155,6 +194,7 @@ const slot = (source: Source): SideSlot => ({
 export function buildKnockout(
   slots: Source[],
   thirdPlace: boolean,
+  prefix = "KO-R",
 ): MatchData[] {
   const rounds = Math.log2(slots.length);
   const matches: MatchData[] = [];
@@ -166,11 +206,11 @@ export function buildKnockout(
           ? [slots[position * 2 - 2]!, slots[position * 2 - 1]!]
           : [position * 2 - 1, position * 2].map((from): Source => ({
               type: "winner",
-              matchKey: `KO-R${round - 1}-M${from}`,
+              matchKey: `${prefix}${round - 1}-M${from}`,
             }));
       matches.push(
         newMatch({
-          key: `KO-R${round}-M${position}`,
+          key: `${prefix}${round}-M${position}`,
           stage: "knockout",
           round,
           position,
@@ -194,6 +234,78 @@ export function buildKnockout(
     );
   return matches;
 }
+
+/**
+ * Double elimination. Losers of the upper bracket drop into the lower one, and
+ * a second loss puts them out. Byes never reach the lower bracket: whoever
+ * would meet one goes straight to the next match. The second match of the
+ * final is added by reconcile() when it is needed.
+ */
+export function buildDoubleElimination(slots: Source[]): MatchData[] {
+  const rounds = Math.log2(slots.length);
+  const matches = buildKnockout(slots, false, "KO-U").map((match) => ({
+    ...match,
+    // Lower rounds are played in between.
+    round: match.round === 1 ? 1 : match.round * 2 - 2,
+  }));
+  const losers = (round: number) =>
+    Array.from({ length: slots.length / 2 ** round }, (_, i): Source => {
+      const bye =
+        round === 1 && [slots[i * 2]!, slots[i * 2 + 1]!].some(isByeSource);
+      return bye
+        ? { type: "bye" }
+        : { type: "loser", matchKey: `KO-U${round}-M${i + 1}` };
+    });
+
+  let alive = losers(1);
+  let number = 0;
+  for (let step = 1; step <= rounds * 2 - 2; step++) {
+    let pairs: [Source, Source][];
+    if (step % 2) {
+      pairs = Array.from({ length: alive.length / 2 }, (_, i) => [
+        alive[i * 2]!,
+        alive[i * 2 + 1]!,
+      ]);
+    } else {
+      const dropped = losers(step / 2 + 1);
+      // Turning every other round around keeps recent opponents apart.
+      if (step % 4) dropped.reverse();
+      pairs = alive.map((source, i) => [dropped[i]!, source]);
+    }
+    if (pairs.some((pair) => !pair.some(isByeSource))) number++;
+    let position = 0;
+    alive = pairs.map(([a, b]) => {
+      if (isByeSource(a)) return b;
+      if (isByeSource(b)) return a;
+      const key = `KO-L${number}-M${++position}`;
+      matches.push(
+        newMatch({
+          key,
+          stage: "knockout",
+          round: step + 1,
+          position,
+          sides: [slot(a), slot(b)],
+        }),
+      );
+      return { type: "winner", matchKey: key };
+    });
+  }
+  matches.push(
+    newMatch({
+      key: "KO-F1",
+      stage: "knockout",
+      round: rounds * 2,
+      position: 1,
+      sides: [
+        slot({ type: "winner", matchKey: `KO-U${rounds}-M1` }),
+        slot(alive[0]!),
+      ],
+    }),
+  );
+  return matches;
+}
+
+const isByeSource = (source: Source) => source.type === "bye";
 
 /** Heats for one ranked round. Every run repeats all heats. */
 export function buildHeats(
@@ -235,28 +347,30 @@ export function drawCompetition(
     .toSorted((x, y) => x.seed - y.seed)
     .map((entry) => entry.id);
   const none = new Map<string, string[]>();
+  const knockout = (slots: Source[]) =>
+    structure.elimination === "double"
+      ? buildDoubleElimination(slots)
+      : buildKnockout(slots, structure.thirdPlace);
 
   switch (format) {
     case "knockout":
       return {
-        matches: buildKnockout(
+        matches: knockout(
           seedSlots(ids.map((entryId) => ({ type: "entry", entryId }))),
-          structure.thirdPlace,
         ),
         groups: none,
       };
     case "round_robin":
     case "groups_knockout": {
-      const groups = assignGroups(
-        ids,
-        format === "round_robin" ? 1 : structure.groupCount,
-      );
+      const groups =
+        format === "round_robin"
+          ? assignGroups(ids, 1)
+          : arrangedGroups(entries, structure.groupCount);
       const matches = groupMatches(groups, structure.doubleRound);
       if (format === "groups_knockout")
         matches.push(
-          ...buildKnockout(
+          ...knockout(
             groupSlots(structure.groupCount, structure.qualifiersPerGroup),
-            structure.thirdPlace,
           ),
         );
       return { matches, groups };
@@ -289,21 +403,35 @@ export function groupMatches(
   );
 }
 
-/** Why a draw cannot be made with this many entries, or null. */
+/** Why a draw cannot be made with these entries, or null. */
 export function drawProblem(
   { format, structure }: Pick<CompetitionData, "format" | "structure">,
-  count: number,
+  entries: EntryData[],
 ): string | null {
+  const count = entries.length;
   if (count < 2) return "Add at least two entries before making the draw.";
   if (format === "groups_knockout") {
-    const smallest = Math.floor(count / structure.groupCount);
-    if (smallest < 2)
+    if (count < structure.groupCount * 2)
       return `${count} entries are not enough for ${structure.groupCount} groups. Each group needs at least two.`;
+    const [group, { length: smallest }] = [
+      ...arrangedGroups(entries, structure.groupCount),
+    ].reduce((x, y) => (y[1].length < x[1].length ? y : x));
+    if (smallest < 2) return `Group ${group} needs at least two entries.`;
     if (smallest < structure.qualifiersPerGroup)
-      return `The smallest group has ${smallest} entries, but ${structure.qualifiersPerGroup} go through from each group.`;
+      return `Group ${group} has ${smallest} entries, but ${structure.qualifiersPerGroup} go through from each group.`;
     if (structure.groupCount * structure.qualifiersPerGroup < 2)
       return "At least two entries must reach the knockout.";
   }
+  const inKnockout =
+    format === "knockout"
+      ? count
+      : structure.groupCount * structure.qualifiersPerGroup;
+  if (
+    (format === "knockout" || format === "groups_knockout") &&
+    structure.elimination === "double" &&
+    inKnockout < 3
+  )
+    return "Double elimination needs at least three entries in the knockout.";
   // Up to half as many rounds as players, new opponents can always be found.
   const safeRounds = Math.max(Math.floor(count / 2), 1);
   if (format === "swiss" && structure.swissRounds > safeRounds)

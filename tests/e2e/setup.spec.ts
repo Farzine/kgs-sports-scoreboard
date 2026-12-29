@@ -43,9 +43,12 @@ test("registers participants one by one and from a file", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Zubair Test");
   await dialog.getByLabel("Department").fill("Web");
+  await dialog.getByLabel("Designation").fill("Engineer");
   await dialog.getByRole("button", { name: "Add participant" }).click();
   await expect(page.getByText("Zubair Test was added")).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue("");
+  await expect(dialog.getByLabel("Designation")).toHaveValue("");
+  await expect(dialog.getByLabel("Department")).toHaveValue("Web");
   await dialog.getByRole("button", { name: "Done" }).click();
 
   await page.getByRole("button", { name: "Import CSV" }).click();
@@ -53,7 +56,7 @@ test("registers participants one by one and from a file", async ({ page }) => {
     name: "people.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "name,department,team\nYasmin Import,QA,Red kites\nZubair Test,Web,\n",
+      "name,department,designation\nYasmin Import,QA,Test lead\nZubair Test,Web,\n",
     ),
   });
   await dialog.getByRole("button", { name: "Import" }).click();
@@ -63,8 +66,8 @@ test("registers participants one by one and from a file", async ({ page }) => {
   await expect(dialog.getByText(/Zubair Test is already/)).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("searchbox").fill("red kites");
-  await expect(page).toHaveURL(/q=red/);
+  await page.getByRole("searchbox").fill("test lead");
+  await expect(page).toHaveURL(/q=test/);
   await expect(page.getByText("Yasmin Import")).toBeVisible();
   await expect(page.getByText("Zubair Test")).toBeHidden();
 
@@ -84,7 +87,7 @@ test("corrects a messy file with AI and adds people after a check", async ({
   await page.getByRole("button", { name: "Import CSV" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByText("name,department,email,team,status"),
+    dialog.getByText("name,department,designation,email,status"),
   ).toBeVisible();
 
   const info = dialog.getByRole("button", { name: "How the AI" });
@@ -125,6 +128,27 @@ test("corrects a messy file with AI and adds people after a check", async ({
   await expect(page.getByText("QA, shirin@example.com")).toBeVisible();
 });
 
+test("puts a team together inside a competition", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "FIFA", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Team cup");
+  await page.getByLabel("Who enters").selectOption("team");
+  await page.getByRole("button", { name: "Create competition" }).click();
+  await page.getByLabel("Name of the team").fill("Red kites");
+  await page.getByRole("checkbox", { name: "Joy Barua" }).check();
+  await page.getByRole("checkbox", { name: "Arif Chowdhury" }).check();
+  await page.screenshot({ path: "test-results/visual/team-form.png" });
+  await page.getByRole("button", { name: "Add team with 2 players" }).click();
+  await expect(page.getByRole("heading", { name: "1 entry" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Remove Red kites" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Name of the team")).toHaveValue("");
+  // Whoever is in a team cannot be in a second one of the same competition.
+  await expect(page.getByRole("checkbox", { name: "Joy Barua" })).toBeHidden();
+});
+
 test("creates a competition, draws it, schedules it and publishes it", async ({
   page,
 }) => {
@@ -138,8 +162,12 @@ test("creates a competition, draws it, schedules it and publishes it", async ({
   await page.goto("/sports/table-tennis?competition=lunch-cup&view=bracket");
   await expect(page.getByText("Arif Chowdhury").first()).toBeVisible();
 
+  // The draw has planned every match.
+  await page.goto("/admin/schedule?show=untimed");
+  await page.getByRole("searchbox").fill("lunch cup");
+  await expect(page.getByText("No match fits these filters.")).toBeVisible();
   await page.goto("/admin/schedule");
-  await page.getByRole("button", { name: "Fill in times" }).click();
+  await page.getByRole("button", { name: "Plan times again" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .getByLabel("Competition")
@@ -170,4 +198,126 @@ test("creates a competition, draws it, schedules it and publishes it", async ({
   );
   await page.goto("/schedule");
   await expect(page.getByText("Lunch cup").first()).toBeVisible();
+});
+
+test("arranges groups by drag and drop and by keyboard", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "Chess", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Group cup");
+  await expect(page.getByLabel("Format", { exact: true })).toHaveValue(
+    "groups_knockout",
+  );
+  await page.getByLabel("Knockout type").selectOption("double");
+  await expect(page.getByLabel("Play a match for third place")).toBeHidden();
+  await page.getByRole("button", { name: "Create competition" }).click();
+  const players = [
+    "Anika Sultana",
+    "Arif Chowdhury",
+    "Dipto Roy",
+    "Fahim Shahriar",
+    "Farhana Mitu",
+    "Imtiaz Alam",
+    "Ishrat Jahan",
+    "Joy Barua",
+  ];
+  for (const player of players)
+    await page.getByRole("checkbox", { name: player }).check();
+  await page.getByRole("button", { name: "Add 8 players" }).click();
+
+  const group = (name: string) =>
+    page.getByRole("region", { name: `Group ${name}`, exact: true });
+  const names = (name: string) =>
+    group(name).locator("[data-entry] > span:nth-child(2)");
+  // Eight entries suit two groups. One more and back again.
+  await expect(group("B").getByRole("listitem")).toHaveCount(4);
+  await expect(group("C")).toBeHidden();
+  await page.getByRole("button", { name: "More groups" }).click();
+  await expect(group("C")).toBeVisible();
+  await page.getByRole("button", { name: "Fewer groups" }).click();
+  await expect(group("C")).toBeHidden();
+  await expect(group("A").getByRole("listitem")).toHaveCount(4);
+  const [first, second] = await names("A").allTextContents();
+  const target = await names("B").first().textContent();
+
+  // Drop the first of group A above the first of group B.
+  const handle = page.getByRole("button", {
+    name: `Move ${first}`,
+    exact: true,
+  });
+  await handle.scrollIntoViewIfNeeded();
+  const from = (await handle.boundingBox())!;
+  const to = (await group("B").getByRole("listitem").first().boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + 30, { steps: 8 });
+  await page.mouse.move(to.x + 60, to.y + 6, { steps: 3 });
+  await page.screenshot({ path: "test-results/visual/groups-dragging.png" });
+  await page.mouse.up();
+  await expect(names("B").first()).toHaveText(first!);
+  await expect(names("B").nth(1)).toHaveText(target!);
+  await expect(names("A").first()).toHaveText(second!);
+
+  // One down with the arrow keys. The handle keeps the focus.
+  await handle.press("ArrowDown");
+  await expect(names("B").nth(1)).toHaveText(first!);
+  await expect(handle).toBeFocused();
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(names("B").nth(1)).toHaveText(first!);
+  await expect(names("A")).toHaveCount(3);
+
+  await confirm(
+    page,
+    page.getByRole("button", { name: "Draw with these groups" }),
+    "Make the draw",
+  );
+  // Still open after the draw, from the list this time.
+  await expect(names("B")).toHaveCount(5);
+  await page.getByLabel(`Group of ${first}`).selectOption({ label: "A" });
+  await expect(names("A").nth(3)).toHaveText(first!);
+  await expect(
+    page.getByRole("heading", { name: "Lower bracket and final" }),
+  ).toBeVisible();
+});
+
+test("drags a player by touch to a group below the screen", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "Chess", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Touch cup");
+  await page.getByRole("button", { name: "Create competition" }).click();
+  await page.getByRole("button", { name: "Select all" }).click();
+  await page.getByRole("button", { name: /^Add \d+ players/ }).click();
+  // Few and long groups, so that the second one is below the screen.
+  const fewer = page.getByRole("button", { name: "Fewer groups" });
+  while (!(await page.getByText("2 groups", { exact: true }).isVisible()))
+    await fewer.click();
+  await page.setViewportSize({ width: 390, height: 800 });
+  const groupB = page.getByRole("region", { name: "Group B", exact: true });
+  const handle = page
+    .getByRole("region", { name: "Group A", exact: true })
+    .getByRole("button", { name: /^Move/ })
+    .first();
+  const name = (await handle.getAttribute("aria-label"))!;
+  await handle.scrollIntoViewIfNeeded();
+  const box = (await handle.boundingBox())!;
+
+  const session = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    ...touchPoints: { x: number; y: number }[]
+  ) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", { x: box.x + 20, y: box.y + 20 });
+  // Held over the menu at the bottom, the page scrolls on.
+  const finger = { x: 150, y: 750 };
+  await touch("touchMove", { x: 150, y: 600 });
+  await touch("touchMove", finger);
+  await expect
+    .poll(async () => (await groupB.boundingBox())!.y, { intervals: [30] })
+    .toBeLessThan(finger.y - 100);
+  await touch("touchEnd");
+  await expect(groupB.getByRole("button", { name, exact: true })).toBeVisible();
 });
