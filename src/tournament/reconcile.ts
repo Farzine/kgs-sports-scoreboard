@@ -225,6 +225,8 @@ export function reconcile(
       const existing = roundOf(round);
       // Once a round has started its pairings stand, whatever changes before it.
       if (existing.some(hasProgress)) continue;
+      // The first round is the draw, which an organiser may have made by hand.
+      if (round === 1 && existing.length) continue;
 
       const history = [...matches.values()].filter(
         (match) => match.stage === "swiss" && match.round < round,

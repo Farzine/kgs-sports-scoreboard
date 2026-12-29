@@ -165,7 +165,7 @@ export function CompetitionForm({
           entryKind: "solo",
           allowRepeatEntries: false,
           rules: engine.defaultRules,
-          structure: engine.groupRounds
+          structure: engine.startsInGroups
             ? {
                 ...structure,
                 cut: { value: 50, ...engine.groupRounds, mode: "groups" },

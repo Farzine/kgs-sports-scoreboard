@@ -22,7 +22,9 @@ import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { cn, plural } from "@/lib/utils";
 import { groupName } from "@/tournament/draw";
 import type { EntryView } from "@/server/views";
+import type { Format } from "@/sports";
 import { GroupBoard } from "./group-board";
+import { ManualDraw } from "./manual-draw";
 import { OrderList } from "./order-list";
 import { useRun } from "./run";
 
@@ -72,9 +74,11 @@ export function PublishButton({
 export function EntriesDesk({
   competition,
   kind,
+  format,
   entries,
   people,
   problem,
+  canShuffle,
   groups,
   qualifiers,
   autoGroups,
@@ -82,11 +86,14 @@ export function EntriesDesk({
 }: {
   competition: Target;
   kind: "solo" | "pair" | "team";
+  format: Format;
   entries: EntryView[];
   /** Who can still be added. */
   people: Person[];
   /** Why the draw cannot be made yet, or null. */
   problem: string | null;
+  /** A random draw is possible, whatever the groups look like now. */
+  canShuffle: boolean;
   /** Entry ids by group, when the competition starts with groups. */
   groups: string[][] | null;
   qualifiers: number;
@@ -111,7 +118,8 @@ export function EntriesDesk({
       },
       success: "The draw is made and every match has a time",
     });
-  const board = groups && (entries.length > 0 || size !== undefined);
+  // Groups can be filled one by one, so they are there before anyone enters.
+  const board = groups && (entries.length > 0 || kind === "solo");
   const desk = (
     <div className="grid items-start gap-8 lg:grid-cols-2">
       <section>
@@ -158,7 +166,7 @@ export function EntriesDesk({
           <p className="mt-1 mb-2 text-sm text-muted-foreground">
             {problem ??
               (groups
-                ? "Use the groups as they are, or let chance decide."
+                ? "Put players into the groups yourself, or let chance decide."
                 : "The numbers above are the seeds. They only matter for a seeded draw.")}
           </p>
           <p className="mb-4 text-sm text-muted-foreground">
@@ -168,7 +176,7 @@ export function EntriesDesk({
           <div className="flex flex-wrap gap-3">
             <Button
               variant={groups ? "secondary" : "primary"}
-              disabled={problem !== null || pending}
+              disabled={!canShuffle || pending}
               onClick={() => draw("random")}
             >
               <Shuffle aria-hidden /> Draw at random
@@ -180,6 +188,14 @@ export function EntriesDesk({
             >
               {groups ? "Draw with these groups" : "Draw by seed"}
             </Button>
+            {(format === "knockout" || format === "swiss") && (
+              <ManualDraw
+                competitionId={competitionId}
+                format={format}
+                entries={entries}
+                disabled={problem !== null || pending}
+              />
+            )}
           </div>
         </div>
       </section>
@@ -220,13 +236,13 @@ export function EntriesDesk({
         size={size}
         title={size ? "Round 1 groups" : undefined}
         add={
-          size
+          kind === "solo"
             ? (group) => (
                 <AddToGroup
                   competitionId={competitionId}
                   people={people}
                   group={group}
-                  room={size - groups[group]!.length}
+                  room={size ? size - groups[group]!.length : Infinity}
                 />
               )
             : undefined
@@ -258,7 +274,7 @@ function AddToGroup({
         open={open}
         onOpenChange={setOpen}
         title={`Add players to ${name}`}
-        description={`Choose up to ${room}. Players of other groups are not in the list.`}
+        description={`${room === Infinity ? "" : `Choose up to ${room}. `}Players of other groups are not in the list.`}
         trigger={
           <Button
             variant="ghost"

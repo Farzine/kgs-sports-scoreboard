@@ -285,6 +285,7 @@ export const darts: SportModule<DartsRules, DartsScore, DartsEntry> = {
   scoredNoun: "Legs",
   minorNoun: "",
   formats: ["rounds", "knockout"],
+  groupRounds: { groups: [6, 4, 2], size: 4, through: 2 },
   tiebreakers: ["difference", "headToHead", "wins"],
   points: { win: 2, draw: 0, loss: 0 },
   rulesSchema,

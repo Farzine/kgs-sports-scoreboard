@@ -1,7 +1,9 @@
 import { fieldEngine } from "@/sports";
+import { swissMatches } from "./swiss";
 import {
   groupCut,
   newMatch,
+  sameEntries,
   type CompetitionData,
   type EntryData,
   type GroupCut,
@@ -141,6 +143,16 @@ export function groupSlots(groupCount: number, qualifiers: number): Source[] {
     for (let g = 0; g < groupCount; g++) seeds.push(place(g, rank));
   return separate(seedSlots(seeds));
 }
+
+/** The organiser's bracket for chess: six groups, two through, double elimination. */
+const CHESS_SIX_GROUPS = [
+  ...["1A", "bye", "2B", "2C", "1C", "bye", "1E", "2F"],
+  ...["1B", "bye", "2A", "2D", "1D", "bye", "1F", "2E"],
+].map((name): Source =>
+  name === "bye"
+    ? { type: "bye" }
+    : { type: "group", group: name[1]!, place: Number(name[0]) },
+);
 
 /**
  * Swaps qualifiers of the same rank until group mates meet as late as possible.
@@ -387,12 +399,52 @@ export function nextGroups(
   return next.map((members) => members.map(({ entryId }) => entryId));
 }
 
+/** Two entries who meet. One of them can be missing, which is a bye. */
+export type Pair = [string | null, string | null];
+
+/** How many matches the first round has when somebody draws it by hand. */
+export const openingMatches = (format: "knockout" | "swiss", count: number) =>
+  format === "knockout" ? nextPowerOfTwo(count) / 2 : Math.ceil(count / 2);
+
+/** Puts these entries in the free places, first where nobody is yet. */
+export function fillPairs(pairs: Pair[], ids: string[]): Pair[] {
+  const rest = [...ids];
+  return pairs
+    .map(([a, b]): Pair => [a ?? (b ? null : (rest.shift() ?? null)), b])
+    .map(([a, b]): Pair => [
+      a ?? rest.shift() ?? null,
+      b ?? rest.shift() ?? null,
+    ]);
+}
+
+/** Why these pairs are no first round for these entries, or null. */
+export function pairsProblem(
+  format: CompetitionData["format"],
+  entryIds: string[],
+  pairs: Pair[],
+) {
+  if (format !== "knockout" && format !== "swiss")
+    return "In this format nobody is paired by hand.";
+  const placed = pairs.flat().filter((id) => id !== null);
+  if (
+    pairs.length !== openingMatches(format, entryIds.length) ||
+    !sameEntries(entryIds.toSorted(), placed.toSorted()) ||
+    new Set(placed).size !== placed.length
+  )
+    return "Everyone needs exactly one place in the first round.";
+  if (pairs.some(([a, b]) => !a && !b))
+    return "Every match of the first round needs at least one player.";
+  return null;
+}
+
 /** Every match that can be known before play starts. */
 export function drawCompetition(
   competition: CompetitionData,
   entries: EntryData[],
+  /** The first round of a knockout or a Swiss, when it is drawn by hand. */
+  pairs?: Pair[],
 ): { matches: MatchData[]; groups: Map<string, string[]> } {
-  const { structure, format } = competition;
+  const { sport, structure, format } = competition;
   const ids = entries
     .toSorted((x, y) => x.seed - y.seed)
     .map((entry) => entry.id);
@@ -406,7 +458,13 @@ export function drawCompetition(
     case "knockout":
       return {
         matches: knockout(
-          seedSlots(ids.map((entryId) => ({ type: "entry", entryId }))),
+          pairs
+            ? pairs
+                .flat()
+                .map((entryId) =>
+                  entryId ? { type: "entry", entryId } : { type: "bye" },
+                )
+            : seedSlots(ids.map((entryId) => ({ type: "entry", entryId }))),
         ),
         groups: none,
       };
@@ -420,7 +478,12 @@ export function drawCompetition(
       if (format === "groups_knockout")
         matches.push(
           ...knockout(
-            groupSlots(structure.groupCount, structure.qualifiersPerGroup),
+            sport === "chess" &&
+              structure.elimination === "double" &&
+              structure.groupCount === 6 &&
+              structure.qualifiersPerGroup === 2
+              ? CHESS_SIX_GROUPS
+              : groupSlots(structure.groupCount, structure.qualifiersPerGroup),
           ),
         );
       return { matches, groups };
@@ -437,8 +500,20 @@ export function drawCompetition(
       return { matches: buildHeats(competition, ids, 1), groups: none };
     }
     case "swiss":
-      // The first round is paired by reconcile(), like every later round.
-      return { matches: [], groups: none };
+      // Otherwise reconcile() pairs the first round, like every later one.
+      return {
+        matches: pairs
+          ? swissMatches(
+              1,
+              pairs.filter((pair): pair is [string, string] =>
+                pair.every(Boolean),
+              ),
+              pairs.find((pair) => !pair.every(Boolean))?.find(Boolean) ??
+                undefined,
+            )
+          : [],
+        groups: none,
+      };
   }
 }
 

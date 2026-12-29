@@ -42,12 +42,14 @@ Read this first. Update it at the end of every milestone.
 - A participant has no team. The user asked for that on 29 December 2026, because one person can be in several teams. A team is an entry of a competition with a name and its players. The collection `teams` is only read, to name entries from before.
 - Decided by the user on 29 December 2026 for table tennis, FIFA and chess: everyone who gets through the groups starts in the upper bracket, and match 2 of the final is skipped when the upper player wins match 1. Need for Speed and darts keep single elimination.
 - The user asked on 29 December 2026 for automatic matches and times, with changes by an organiser on top. `src/server/schedule.ts` plans every new match. Making the draw stays a click, because it closes the entries.
-- The user asked on 29 December 2026 for Need for Speed in groups: 6 groups of up to 4, filled by hand, then 4, then 2, then a final of 4, with the best 2 of each group going on. It is the cut `groups` of the format `rounds`, only for sports with `groupRounds`. `nextGroups()` fills later rounds, `arrangeGroups()` with `round` changes them.
+- The user asked on 29 December 2026 for Need for Speed in groups: 6 groups of up to 4, filled by hand, then 4, then 2, then a final of 4, with the best 2 of each group going on. It is the cut `groups` of the format `rounds`, for sports with `groupRounds`. Darts has it as a choice. `nextGroups()` fills later rounds, `arrangeGroups()` with `round` changes them.
+- The user asked on 29 December 2026 for draws by hand in all sports. `manual-draw.tsx` sends the pairs of round 1 of a knockout or Swiss to `makeDraw()`. The first Swiss round is never paired again by `reconcile()`.
+- The user gave a picture of the bracket for chess with 6 groups, 2 through and double elimination, on 29 December 2026. It is `CHESS_SIX_GROUPS` in `draw.ts`. Other sports and other group counts must not follow it.
 - Groups are arranged in `group-board.tsx` and saved by `arrangeGroups()`, before the draw and after it until the first score. Groups that are not drawn yet are not public.
 - `data/kite-games-studio-team.csv` lists the 84 people from the "Our Team" tabs of kitegamesstudio.com on 29 December 2026, in the format of the import. The tab is the department. Capitals and spaces were tidied, spellings were not touched.
 - The key for OpenRouter is called `OPENROUTE_API_KEY`, without an R at the end of the first word. The user chose the name. Without it the import works as before and says that the AI is off.
 - `old_version/` is never changed. It exists only on the computer where the app was first built. `docs/LEGACY_AUDIT.md` holds what was learned from it.
-- `main` holds everything up to milestone 12, merged from `version-3` on 29 December 2026. Commit and push when the user asks.
+- `main` holds everything up to milestone 13 (29 December 2026). Commit and push when the user asks.
 - `.env.local` belongs to the user and points to a remote database. Set `MONGODB_URI` yourself for every script, server or build, so that tests and demo data never reach it.
 - The demo draw is the same every time. Browser tests rely on some of its matches. A change to `scripts/seed-demo.ts` or to the draws can change who plays whom.
 - An organiser's order for a tie counts only for exactly the players it was made for (`tieDecisions`).

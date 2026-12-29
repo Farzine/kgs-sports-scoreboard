@@ -6,6 +6,7 @@ import {
   buildKnockout,
   drawCompetition,
   drawProblem,
+  fillPairs,
   groupOrder,
   groupSlots,
   nextGroups,
@@ -250,6 +251,21 @@ describe("Draw", () => {
         people(8),
       ),
     ).toMatch(/3 go through/);
+  });
+
+  it("refuses groups that were filled unevenly by hand", () => {
+    const groups = competition("fifa", "groups_knockout");
+    const uneven = people(8).map((entry, index) => ({
+      ...entry,
+      group: index % 2 ? "A" : "B",
+    }));
+    expect(drawProblem(groups, uneven)).toMatch(/Group C needs at least two/);
+    expect(
+      drawProblem(
+        groups,
+        uneven.map((entry) => ({ ...entry, group: null })),
+      ),
+    ).toBeNull();
   });
 });
 
@@ -876,6 +892,104 @@ it.each([
     expect(suggestedGroups(count, through)).toBe(groups);
   },
 );
+
+describe("Chess with six groups and double elimination", () => {
+  const six = { groupCount: 6, qualifiersPerGroup: 2 };
+  const bracket = (sport: Sport, structure: Partial<Structure>) =>
+    Object.fromEntries(
+      drawCompetition(
+        competition(sport, "groups_knockout", { ...six, ...structure }),
+        people(24),
+      )
+        .matches.filter((match) => match.stage === "knockout")
+        .map((match) => [
+          match.key.replace("KO-", ""),
+          match.sides
+            .map(({ source }) =>
+              source.type === "group"
+                ? `${source.place}${source.group}`
+                : "matchKey" in source
+                  ? `${source.type} ${source.matchKey.replace("KO-", "")}`
+                  : source.type,
+            )
+            .join(" v "),
+        ]),
+    );
+
+  it("follows the bracket of the organiser", () => {
+    expect(bracket("chess", { elimination: "double" })).toEqual({
+      // Matches 1 to 4 of the picture are the ones without a bye.
+      "U1-M1": "1A v bye",
+      "U1-M2": "2B v 2C",
+      "U1-M3": "1C v bye",
+      "U1-M4": "1E v 2F",
+      "U1-M5": "1B v bye",
+      "U1-M6": "2A v 2D",
+      "U1-M7": "1D v bye",
+      "U1-M8": "1F v 2E",
+      // 5 to 8
+      "U2-M1": "winner U1-M1 v winner U1-M2",
+      "U2-M2": "winner U1-M3 v winner U1-M4",
+      "U2-M3": "winner U1-M5 v winner U1-M6",
+      "U2-M4": "winner U1-M7 v winner U1-M8",
+      // 12, 11, 10 and 9
+      "L1-M1": "loser U2-M4 v loser U1-M2",
+      "L1-M2": "loser U2-M3 v loser U1-M4",
+      "L1-M3": "loser U2-M2 v loser U1-M6",
+      "L1-M4": "loser U2-M1 v loser U1-M8",
+      // 14 and 13
+      "L2-M1": "winner L1-M1 v winner L1-M2",
+      "L2-M2": "winner L1-M3 v winner L1-M4",
+      // 15 and 16
+      "U3-M1": "winner U2-M1 v winner U2-M2",
+      "U3-M2": "winner U2-M3 v winner U2-M4",
+      // 17 and 18
+      "L3-M1": "loser U3-M1 v winner L2-M1",
+      "L3-M2": "loser U3-M2 v winner L2-M2",
+      // Beyond the picture
+      "U4-M1": "winner U3-M1 v winner U3-M2",
+      "L4-M1": "winner L3-M1 v winner L3-M2",
+      "L5-M1": "loser U4-M1 v winner L4-M1",
+      F1: "winner U4-M1 v winner L5-M1",
+    });
+  });
+
+  it("leaves single elimination and other sports as they were", () => {
+    const single = bracket("chess", { elimination: "single" });
+    expect([single["R1-M3"], single["R1-M7"]]).toEqual([
+      "1D v bye",
+      "1C v bye",
+    ]);
+    for (const sport of ["fifa", "table-tennis"] as const) {
+      const double = bracket(sport, { elimination: "double" });
+      expect([double["U1-M3"], double["U1-M7"]]).toEqual([
+        "1D v bye",
+        "1C v bye",
+      ]);
+    }
+  });
+});
+
+describe("Filling pairs", () => {
+  it("puts someone in every match before anyone gets an opponent", () => {
+    expect(
+      fillPairs(
+        [
+          ["a", null],
+          [null, null],
+          [null, "b"],
+          [null, null],
+        ],
+        ["c", "d", "e"],
+      ),
+    ).toEqual([
+      ["a", "e"],
+      ["c", null],
+      [null, "b"],
+      ["d", null],
+    ]);
+  });
+});
 
 describe("Groups and a final", () => {
   const cut = {

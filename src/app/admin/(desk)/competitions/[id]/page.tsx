@@ -149,6 +149,7 @@ export default async function CompetitionPage({
       <EntriesDesk
         competition={target}
         kind={competition!.entryKind}
+        format={format}
         entries={entries}
         people={participants
           .filter(
@@ -156,6 +157,12 @@ export default async function CompetitionPage({
           )
           .map(({ id, name, department }) => ({ id, name, department }))}
         problem={drawProblem(competition!, entries)}
+        canShuffle={
+          !drawProblem(
+            competition!,
+            entries.map((entry) => ({ ...entry, group: null })),
+          )
+        }
         groups={groups}
         qualifiers={cut?.through ?? qualifiersPerGroup}
         autoGroups={!cut && competition!.structure.autoGroups}

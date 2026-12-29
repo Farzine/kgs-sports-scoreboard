@@ -281,6 +281,68 @@ test("arranges groups by drag and drop and by keyboard", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("draws a knockout by hand", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "Darts", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Hand cup");
+  await page.getByLabel("Format", { exact: true }).selectOption("knockout");
+  await page.getByRole("button", { name: "Create competition" }).click();
+  const players = [
+    "Anika Sultana",
+    "Arif Chowdhury",
+    "Dipto Roy",
+    "Fahim Shahriar",
+    "Farhana Mitu",
+  ];
+  for (const player of players)
+    await page.getByRole("checkbox", { name: player }).check();
+  await page.getByRole("button", { name: "Add 5 players" }).click();
+  await page.getByRole("button", { name: "Draw by hand" }).click();
+  const dialog = page.getByRole("dialog");
+  const place = (match: number, side: "first" | "second") =>
+    dialog.getByLabel(`Match ${match}, ${side} player`);
+  const make = dialog.getByRole("button", { name: "Make the draw" });
+  await expect(dialog.getByText("3 places stay empty.")).toBeVisible();
+  await place(2, "first").selectOption({ label: "Farhana Mitu" });
+  await place(2, "second").selectOption({ label: "Dipto Roy" });
+  await place(1, "first").selectOption({ label: "Farhana Mitu (match 2)" });
+  await expect(place(2, "first")).toHaveValue("");
+  await expect(make).toBeDisabled();
+  await dialog.getByRole("button", { name: "Fill the rest" }).click();
+  await expect(dialog.getByText("Everyone has a place.")).toBeVisible();
+  await page.screenshot({ path: "test-results/visual/hand-draw.png" });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.screenshot({ path: "test-results/visual/hand-draw-phone.png" });
+  await make.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Bracket" })).toBeVisible();
+  const first = page.getByRole("link").filter({ hasText: "Farhana Mitu" });
+  // Matches 3 and 4 get someone first, so the next free player comes here.
+  await expect(first.first()).toContainText("Fahim Shahriar");
+});
+
+test("adds a player to one group of a groups and knockout", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "FIFA", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Own groups");
+  await page.getByRole("button", { name: "Create competition" }).click();
+  await page.getByRole("button", { name: "Add players to group C" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "Joy Barua" }).check();
+  await dialog.getByRole("button", { name: "Add 1 player" }).click();
+  await expect(dialog).toBeHidden();
+  const group = page.getByRole("region", { name: "Group C", exact: true });
+  await expect(group.getByText("Joy Barua")).toBeVisible();
+  await page.screenshot({
+    path: "test-results/visual/own-groups.png",
+    fullPage: true,
+  });
+});
+
 test("fills the groups of a race by hand and swaps between full ones", async ({
   page,
 }) => {

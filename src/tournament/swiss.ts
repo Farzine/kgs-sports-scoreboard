@@ -76,24 +76,35 @@ export function pairSwissRound(
   }
 
   const pairs = pair(order, false) ?? pair(order, true)!;
-  const matches = pairs.map(([first, second], index) => {
+  const colours = pairs.map(([first, second], index): [string, string] => {
     // Side A has white. Give it to whoever is owed it.
     const swap =
       first.whites - first.blacks > second.whites - second.blacks ||
       (first.whites - first.blacks === second.whites - second.blacks &&
         index % 2 === 1);
-    const [white, black] = swap ? [second, first] : [first, second];
-    return newMatch({
+    return swap ? [second.id, first.id] : [first.id, second.id];
+  });
+  return swissMatches(round, colours, bye?.id);
+}
+
+/** The matches of one round. The first of each pair is side A. */
+export function swissMatches(
+  round: number,
+  pairs: [string, string][],
+  bye?: string,
+): MatchData[] {
+  const matches = pairs.map((pair, index) =>
+    newMatch({
       key: `SW-R${round}-M${index + 1}`,
       stage: "swiss",
       round,
       position: index + 1,
-      sides: [white.id, black.id].map((entryId) => ({
+      sides: pair.map((entryId) => ({
         source: { type: "entry", entryId },
         entryId,
       })),
-    });
-  });
+    }),
+  );
   if (bye)
     matches.push(
       newMatch({
@@ -102,7 +113,7 @@ export function pairSwissRound(
         round,
         position: matches.length + 1,
         sides: [
-          { source: { type: "entry", entryId: bye.id }, entryId: bye.id },
+          { source: { type: "entry", entryId: bye }, entryId: bye },
           { source: { type: "bye" }, entryId: null },
         ],
         status: "completed",

@@ -10,6 +10,7 @@ import {
   drawProblem,
   groupName,
   groupOrder,
+  pairsProblem,
   suggestedGroups,
 } from "@/tournament/draw";
 import { computePlacements } from "@/tournament/placements";
@@ -58,7 +59,7 @@ export const addEntriesSchema = competitionTargetSchema.extend({
     .array(idSchema)
     .min(1, "Choose at least one person.")
     .max(500),
-  /** Straight into this group of a competition with groups and a final. */
+  /** Straight into this group, for a competition with groups. */
   group: z.number().int().min(0).max(15).optional(),
 });
 export const addPairSchema = competitionTargetSchema.extend({
@@ -81,7 +82,12 @@ export const arrangeGroupsSchema = competitionTargetSchema.extend({
   round: z.number().int().min(1).max(20).optional(),
 });
 export const drawSchema = competitionTargetSchema.extend({
-  method: z.enum(["random", "seeded"]),
+  method: z.enum(["random", "seeded", "manual"]),
+  /** Who meets in the first round, for a draw by hand. Null is a bye. */
+  pairs: z
+    .array(z.tuple([idSchema.nullable(), idSchema.nullable()]))
+    .max(512)
+    .optional(),
 });
 export const typedConfirmSchema = competitionTargetSchema.extend({
   /** The competition's name, typed by the organiser. */
@@ -124,11 +130,6 @@ function checkFormat({
     throw new AppError(
       "invalid",
       `${sports[sport].name} has no double elimination.`,
-    );
-  if (groupCut({ format, structure }) && !sports[sport].groupRounds)
-    throw new AppError(
-      "invalid",
-      `${sports[sport].name} has no rounds in groups.`,
     );
   if (isField(format) && entryKind !== "solo")
     throw new AppError("invalid", "Ranked rounds are played individually.");
@@ -425,13 +426,20 @@ export async function addEntries(
 /** The letter of a group that has a place for so many more. */
 async function roomInGroup(work: Work, index: number, count: number) {
   const cut = groupCut(work.data);
-  const groups =
-    cut && arrangedGroups(work.entries.map(toEntryData), cut.groups[0]!);
+  if (!cut && work.data.format !== "groups_knockout")
+    throw new AppError("invalid", "This competition has no groups.");
+  const { structure } = work.data;
+  const groups = arrangedGroups(
+    work.entries.map(toEntryData),
+    cut ? cut.groups[0]! : structure.groupCount,
+  );
   const letter = groupName(index);
-  const members = groups?.get(letter);
-  if (!cut || !groups || !members)
+  const members = groups.get(letter);
+  if (!members)
     throw new AppError("conflict", "This group is no longer there. Try again.");
-  const room = Math.max(0, cut.size - members.length);
+  // From now on the organiser decides how many groups there are.
+  if (!cut) work.set.structure = { ...structure, autoGroups: false };
+  const room = cut ? Math.max(0, cut.size - members.length) : Infinity;
   if (count > room)
     throw new AppError(
       "invalid",
@@ -746,12 +754,16 @@ export async function makeDraw(
       if (problem) throw new AppError("invalid", problem);
 
       const ids = work.entries.map((entry) => String(entry._id));
+      const pairs = input.method === "manual" ? (input.pairs ?? []) : undefined;
+      const wrong = pairs && pairsProblem(work.data.format, ids, pairs);
+      if (wrong) throw new AppError("conflict", wrong);
       const order = input.method === "random" ? shuffled(ids) : ids;
       for (const entry of work.entries)
         entry.seed = order.indexOf(String(entry._id)) + 1;
       const { matches, groups } = drawCompetition(
         work.data,
         work.entries.map(toEntryData),
+        pairs,
       );
       for (const [group, members] of groups)
         for (const entry of work.entries)
@@ -761,7 +773,7 @@ export async function makeDraw(
       // Swiss pairs its first round through reconcile(), which needs a match
       // list that is not empty to run, so pair it here.
       work.matches =
-        work.data.format === "swiss"
+        work.data.format === "swiss" && !pairs
           ? reconcile(work.data, work.entries.map(toEntryData), []).matches.map(
               newRow,
             )
@@ -770,8 +782,12 @@ export async function makeDraw(
       work.set.tieDecisions = {};
       work.audit({
         action: "competition.draw",
-        summary: `${work.competition.name}: ${input.method === "random" ? "random" : "seeded"} draw with ${order.length} entries`,
-        after: order.map((id) => work.nameOf(id)),
+        summary: `${work.competition.name}: ${pairs ? "manual" : input.method} draw with ${order.length} entries`,
+        after: pairs
+          ? pairs.map((pair) =>
+              pair.map((id) => (id ? work.nameOf(id) : "Bye")).join(" v "),
+            )
+          : order.map((id) => work.nameOf(id)),
       });
       return {};
     },
@@ -810,7 +826,12 @@ export async function clearDraw(
         confirmedAt: null,
       });
       // Groups that were put together by hand are part of the entries.
-      if (groupCut(work.data)) return {};
+      if (
+        groupCut(work.data) ||
+        (work.data.format === "groups_knockout" &&
+          !work.data.structure.autoGroups)
+      )
+        return {};
       for (const entry of work.entries) entry.group = null;
       await Entries.updateMany(
         { competitionId: work.competition._id },

@@ -930,13 +930,224 @@ describe("Groups and a final", () => {
     expect(await fields(2)).toEqual(second);
   });
 
-  it("is offered for Need for Speed only", async () => {
+  it("works for darts as well", async () => {
+    const eventId = await newEvent();
+    const { id } = await createCompetition(
+      admin,
+      competitionInput(eventId, "darts", "rounds", structure, { turns: 1 }),
+    );
+    const people = await newPeople(eventId, 9);
+    for (const group of [0, 1, 2])
+      await addEntries(admin, {
+        competitionId: id,
+        participantIds: people.slice(group * 3, group * 3 + 3),
+        group,
+      });
+    await makeDraw(admin, { competitionId: id, method: "seeded" });
+    const cup = new TestCompetition(id);
+    for (const match of await cup.all()) {
+      for (const [index, slot] of match.field.entries())
+        await saveEntry(admin, {
+          matchId: match.id,
+          entryId: slot.entryId,
+          version: 0,
+          data: { turns: [100 - index], absent: false },
+        });
+      await cup.finalize(match.key, undefined);
+    }
+    const next = (await cup.all()).filter((match) => match.round === 2);
+    expect(next.map((match) => match.field.length)).toEqual([3, 3]);
+  });
+});
+
+describe("Draws by hand", () => {
+  const entered = async (
+    sport: "fifa" | "chess",
+    format: "knockout" | "swiss" | "groups_knockout",
+    count: number,
+    structure: Parameters<typeof competitionInput>[3] = {},
+  ) => {
+    const eventId = await newEvent();
+    const { id } = await createCompetition(
+      admin,
+      competitionInput(eventId, sport, format, structure),
+    );
+    const people = await newPeople(eventId, count);
+    if (format !== "groups_knockout")
+      await addEntries(admin, { competitionId: id, participantIds: people });
+    const ids = (
+      await Entries.find({ competitionId: toId(id) })
+        .sort({ seed: 1 })
+        .lean()
+    ).map((entry) => String(entry._id));
+    return { id, eventId, people, ids, cup: new TestCompetition(id) };
+  };
+
+  it.each(["single", "double"] as const)(
+    "starts a %s elimination with the chosen pairs and byes",
+    async (elimination) => {
+      const { id, ids, cup } = await entered("fifa", "knockout", 6, {
+        elimination,
+      });
+      const [a, b, c, d, e, f] = ids as [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      const draw = (pairs: [string | null, string | null][]) =>
+        makeDraw(admin, { competitionId: id, method: "manual", pairs });
+      await expect(
+        draw([
+          [a, b],
+          [c, d],
+          [e, f],
+          [null, null],
+        ]),
+      ).rejects.toThrow(/at least one player/);
+      await expect(
+        draw([
+          [a, b],
+          [c, d],
+          [e, null],
+          [a, null],
+        ]),
+      ).rejects.toThrow(/exactly one place/);
+      await expect(
+        draw([
+          [a, b],
+          [c, d],
+          [e, f],
+        ]),
+      ).rejects.toThrow(/exactly one place/);
+      expect(await cup.all()).toEqual([]);
+
+      await draw([
+        [f, a],
+        [null, c],
+        [b, null],
+        [d, e],
+      ]);
+      const prefix = elimination === "single" ? "KO-R" : "KO-U";
+      expect(await cup.sides(`${prefix}1-M1`)).toEqual([6, 1]);
+      expect(await cup.sides(`${prefix}1-M4`)).toEqual([4, 5]);
+      // Both byes are through already.
+      expect(await cup.sides(`${prefix}2-M1`)).toEqual([null, 3]);
+      expect(await cup.sides(`${prefix}2-M2`)).toEqual([2, null]);
+      expect((await cup.match(`${prefix}1-M1`)).scheduledAt).not.toBeNull();
+
+      // It can be played to the end.
+      for (let guard = 0; guard < 20; guard++) {
+        const next = (await cup.all()).find(
+          (match) =>
+            match.status !== "completed" &&
+            match.sides.every((side) => side.entryId),
+        );
+        if (!next) break;
+        await cup.finalize(next.key, goals(1, 0));
+      }
+      expect(
+        (await cup.all()).every((match) => match.status === "completed"),
+      ).toBe(true);
+    },
+  );
+
+  it("keeps the pairs of the first Swiss round", async () => {
+    const { id, ids, cup } = await entered("chess", "swiss", 5, {
+      swissRounds: 2,
+    });
+    await makeDraw(admin, {
+      competitionId: id,
+      method: "manual",
+      pairs: [
+        [ids[1]!, ids[0]!],
+        [null, ids[2]!],
+        [ids[3]!, ids[4]!],
+      ],
+    });
+    const first = async () =>
+      (await cup.all())
+        .filter((match) => match.round === 1)
+        .map((match) => match.sides.map((side) => side.entryId));
+    const wanted = [
+      [ids[1], ids[0]],
+      [ids[3], ids[4]],
+      [ids[2], null],
+    ];
+    expect(await first()).toEqual(wanted);
+    // Saving anything else does not pair them again.
+    await scheduleMatch(admin, {
+      matchId: (await cup.match("SW-R1-M1")).id,
+      scheduledAt: "2026-12-30T18:00",
+      venue: "Library",
+    });
+    expect(await first()).toEqual(wanted);
+    for (const key of ["SW-R1-M1", "SW-R1-M2"])
+      await cup.finalize(key, {
+        white: "a",
+        result: "white",
+        tiebreak: null,
+        pgn: "",
+        link: "",
+      });
+    expect(await first()).toEqual(wanted);
+    const second = (await cup.all()).filter((match) => match.round === 2);
+    expect(second).toHaveLength(3);
+    // Nobody has a second bye.
+    expect(second.at(-1)!.sides[0]!.entryId).not.toBe(ids[2]);
+  });
+
+  it("fills groups one by one and keeps them when the draw is cleared", async () => {
+    const { id, people, cup } = await entered("fifa", "groups_knockout", 7, {
+      groupCount: 2,
+      autoGroups: true,
+    });
+    const add = (group: number, from: number, to: number) =>
+      addEntries(admin, {
+        competitionId: id,
+        participantIds: people.slice(from, to),
+        group,
+      });
+    await add(1, 0, 4);
+    await add(0, 4, 7);
+    await expect(add(2, 0, 1)).rejects.toThrow();
+    const letters = async () =>
+      (
+        await Entries.find({ competitionId: toId(id) })
+          .sort({ _id: 1 })
+          .lean()
+      )
+        .map((entry) => entry.group)
+        .join("");
+    expect(await letters()).toBe("BBBBAAA");
+    const stored = await Competitions.findById(id).lean();
+    expect(stored!.structure).toMatchObject({
+      groupCount: 2,
+      autoGroups: false,
+    });
+    await makeDraw(admin, { competitionId: id, method: "seeded" });
+    expect(
+      (await cup.all()).filter((match) => match.group === "B"),
+    ).toHaveLength(6);
+    await clearDraw(admin, { competitionId: id, confirmName: "FIFA cup" });
+    expect(await letters()).toBe("BBBBAAA");
+  });
+
+  it("does not pair by hand where everyone meets anyway", async () => {
+    const eventId = await newEvent();
+    const { id } = await createCompetition(
+      admin,
+      competitionInput(eventId, "fifa", "round_robin"),
+    );
+    await addEntries(admin, {
+      competitionId: id,
+      participantIds: await newPeople(eventId, 4),
+    });
     await expect(
-      createCompetition(
-        admin,
-        competitionInput(await newEvent(), "darts", "rounds", structure),
-      ),
-    ).rejects.toThrow(/no rounds in groups/);
+      makeDraw(admin, { competitionId: id, method: "manual", pairs: [] }),
+    ).rejects.toThrow(/nobody is paired/);
   });
 });
 

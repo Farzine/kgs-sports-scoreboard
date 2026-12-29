@@ -128,6 +128,8 @@ export interface SportModule<Rules = Any, Score = Any, Entry = Any> {
    * final, the size of the first ones and how many go through from each.
    */
   groupRounds?: { groups: number[]; size: number; through: number };
+  /** A new competition starts with these groups. */
+  startsInGroups?: true;
   tiebreakers: readonly Tiebreaker[];
   points: { win: number; draw: number; loss: number };
   rulesSchema: z.ZodType<Rules>;

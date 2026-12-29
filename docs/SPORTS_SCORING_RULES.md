@@ -36,6 +36,7 @@ What the software counts and how it decides. Organisers can change most numbers 
 - A bye exists only in the first upper round. In the lower bracket, a player without an opponent goes straight to the next match.
 - A walkover counts as a loss. Someone who has gone home needs one in the lower bracket too.
 - Players who have met can meet again in the lower bracket and in the final. The bracket puts this off where it can. Group mates can meet again there too.
+- **Chess with 6 groups, 2 through and double elimination** has a fixed bracket. Round 1 is 2B v 2C, 1E v 2F, 2A v 2D and 1F v 2E. Their winners meet 1A, 1C, 1B and 1D, in this order. Here 1C and 2C, or 1D and 2D, can meet again one round before the upper final.
 
 ### Level on points
 
@@ -85,7 +86,7 @@ A place matters when it is one of those that go through, because the bracket dep
 
 ### Who goes to the next round
 
-- **The best of each group** (Need for Speed only): see below.
+- **The best of each group:** see below.
 - **A share of the round:** rounded up. 50% of 15 players is 8.
 - **A fixed number:** that many go through. When that many or fewer are left, they play the final.
 - **Size of the final:** once this many or fewer players are left, that round decides the winner.
@@ -97,9 +98,9 @@ A place matters when it is one of those that go through, because the bracket dep
 
 The same rules apply to ranked rounds in Need for Speed.
 
-### Groups and a final in Need for Speed
+### Groups and a final
 
-This is how a new Need for Speed competition starts. The numbers can be changed in its settings until the draw:
+This is how a new Need for Speed competition starts. Darts can use it too, with the setting **The best of each group**. The numbers can be changed in its settings until the draw:
 
 | Round | Groups | In each group | Go through |
 | ----- | ------ | ------------- | ---------- |

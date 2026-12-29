@@ -35,6 +35,17 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
 
    A **Need for Speed** competition starts with six groups of up to four. **Add players** below a group opens the list of participants. Whoever is in a group already is not in the list. If a group is full, a player you move there swaps places with the one you drop them on. The best two of each group go on: four groups of three, two groups of four, then the final of four. The settings change the size of the groups, how many go through and the groups of each round. The app fills the later rounds when all groups of a round are closed. You can change those groups too, on the page of the competition, until somebody in that round has a result.
 
+   **Every sport can be drawn by hand.** What you choose depends on the format:
+
+   | Format                  | By hand                                                                                                                                                   |
+   | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Knockout, Swiss         | **Draw by hand** lets you choose who meets in round 1. An empty place is a bye. **Fill the rest** places everyone you have not chosen                     |
+   | Groups and knockout     | **Add players** below a group, or drag players between groups. The number of groups then stays as it is. Pairs and teams are added first and then dragged |
+   | Ranked rounds in groups | **Add players** below a group. Need for Speed starts this way. For darts, choose **The best of each group** in the settings                               |
+   | Round robin             | Nothing to choose, because everyone meets everyone                                                                                                        |
+
+   The later matches still follow from the results.
+
    For table tennis, FIFA and chess, the setting **Knockout type** offers a double elimination. A player is then out after two losses. The second match of its final appears only when it is needed. The setting locks with the draw.
 
 5. **The schedule is made with the draw.** Every match gets a time and a place from the settings of the competition: its start (without one, 10:00 AM on the day of the event), the minutes per match, and the places. Write several places with commas, such as `Table 1, Table 2`, and that many matches run side by side. Nobody is planned twice at the same time, and no table either, also not in another competition of the event. Later matches, such as the next Swiss round, get their time when they appear.
