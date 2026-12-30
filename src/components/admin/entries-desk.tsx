@@ -23,7 +23,7 @@ import { cn, plural } from "@/lib/utils";
 import { groupName } from "@/tournament/draw";
 import type { EntryView } from "@/server/views";
 import type { Format } from "@/sports";
-import { GroupBoard } from "./group-board";
+import { askToRemove, GroupBoard } from "./group-board";
 import { ManualDraw } from "./manual-draw";
 import { OrderList } from "./order-list";
 import { useRun } from "./run";
@@ -81,7 +81,6 @@ export function EntriesDesk({
   canShuffle,
   groups,
   qualifiers,
-  autoGroups,
   size,
 }: {
   competition: Target;
@@ -97,8 +96,6 @@ export function EntriesDesk({
   /** Entry ids by group, when the competition starts with groups. */
   groups: string[][] | null;
   qualifiers: number;
-  /** The number of groups follows the number of entries. */
-  autoGroups: boolean;
   /** Most players in a group, when each group is filled by hand. */
   size?: number;
 }) {
@@ -110,10 +107,10 @@ export function EntriesDesk({
         title: "Make the draw?",
         body:
           method === "random"
-            ? `Everyone is placed at random. ${groups ? "The groups you see now are replaced. " : ""}Entries are fixed after this.`
+            ? `Everyone is placed at random. ${groups ? "The groups you see now are replaced. " : ""}You can still add or remove players later.`
             : groups
-              ? "The matches are made for the groups as you see them. Entries are fixed after this."
-              : "Everyone is placed by their seed, so the best meet late. Entries are fixed after this.",
+              ? "The matches are made for the groups as you see them. You can still add or remove players later."
+              : "Everyone is placed by their seed, so the best meet late. You can still add or remove players later.",
         action: "Make the draw",
       },
       success: "The draw is made and every match has a time",
@@ -231,7 +228,6 @@ export function EntriesDesk({
           entries.map((entry) => [entry.id, entry.name]),
         )}
         qualifiers={qualifiers}
-        auto={autoGroups}
         drawn={false}
         size={size}
         title={size ? "Round 1 groups" : undefined}
@@ -298,6 +294,124 @@ function AddToGroup({
   );
 }
 
+/** Adds and removes entries once the draw is made, also during play. */
+export function LateEntries({
+  competition: { id: competitionId },
+  kind,
+  entries,
+  people,
+  groups,
+  listed,
+}: {
+  competition: Target;
+  kind: "solo" | "pair" | "team";
+  entries: EntryView[];
+  people: Person[];
+  /** How many groups someone can be added to. */
+  groups: number;
+  /** Everyone is shown with a button to remove them. */
+  listed: boolean;
+}) {
+  const { run, pending } = useRun();
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState("");
+  const group = choice === "" ? undefined : Number(choice);
+  const what = { solo: "players", pair: "a pair", team: "a team" }[kind];
+  const props = { competitionId, people, group, onAdded: () => setOpen(false) };
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div>
+          <h2 className="text-xl">
+            {kind === "team" ? "Teams" : kind === "pair" ? "Pairs" : "Players"}
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+            {plural(entries.length, "entry", "entries")}. Newcomers get their
+            matches at once. Everyone else keeps their place and their scores.
+          </p>
+        </div>
+        <Dialog
+          open={open}
+          onOpenChange={setOpen}
+          title={`Add ${what}`}
+          description="They join the competition as it is now. You are asked first if this clears a score."
+          trigger={
+            <Button variant="secondary">
+              <UserPlus aria-hidden /> Add {what}
+            </Button>
+          }
+        >
+          {groups > 1 && (
+            <Field label="Group" className="mb-4">
+              {(field) => (
+                <Select
+                  {...field}
+                  value={choice}
+                  onChange={(event) => setChoice(event.target.value)}
+                >
+                  <option value="">The smallest group</option>
+                  {Array.from({ length: groups }, (_, index) => (
+                    <option key={index} value={index}>
+                      Group {groupName(index)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          {kind === "pair" ? (
+            <AddPair {...props} />
+          ) : (
+            <AddPeople {...props} team={kind === "team"} />
+          )}
+        </Dialog>
+      </div>
+      {listed && (
+        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {entries.map((entry) => (
+            <li
+              key={entry.id}
+              className="flex min-h-12 items-center gap-2 rounded-lg border border-border bg-card pr-1 pl-4"
+            >
+              <span className="min-w-0 flex-1 text-sm leading-tight font-medium">
+                {entry.name}
+                {groups > 1 && entry.group && (
+                  <span className="font-normal text-muted-foreground">
+                    , group {entry.group}
+                  </span>
+                )}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                disabled={pending}
+                aria-label={`Remove ${entry.name}`}
+                onClick={() =>
+                  run(
+                    (confirmed) =>
+                      removeEntryAction({
+                        competitionId,
+                        entryId: entry.id,
+                        confirmed,
+                      }),
+                    {
+                      ask: askToRemove(entry.name),
+                      success: `${entry.name} removed`,
+                    },
+                  )
+                }
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Chooses people who each get an entry, or who enter together as a team. */
 function AddPeople({
   competitionId,
@@ -341,10 +455,10 @@ function AddPeople({
         event.preventDefault();
         const entry = { competitionId, participantIds: ids };
         const result = await run<unknown>(
-          () =>
+          (confirmed) =>
             team
-              ? addTeamAction({ ...entry, label })
-              : addEntriesAction({ ...entry, group }),
+              ? addTeamAction({ ...entry, label, group, confirmed })
+              : addEntriesAction({ ...entry, group, confirmed }),
           {
             success: team
               ? `${label} added`
@@ -440,9 +554,13 @@ function AddPeople({
 function AddPair({
   competitionId,
   people,
+  group,
+  onAdded,
 }: {
   competitionId: string;
   people: Person[];
+  group?: number;
+  onAdded?: () => void;
 }) {
   const { run, pending } = useRun();
   const [first, setFirst] = useState("");
@@ -481,11 +599,13 @@ function AddPair({
       onSubmit={async (event) => {
         event.preventDefault();
         const result = await run(
-          () =>
+          (confirmed) =>
             addPairAction({
               competitionId,
               participantIds: [first, second],
               label,
+              group,
+              confirmed,
             }),
           { success: "Pair added" },
         );
@@ -493,6 +613,7 @@ function AddPair({
         setFirst("");
         setSecond("");
         setLabel("");
+        onAdded?.();
       }}
     >
       {choose("First player", first, setFirst, second)}

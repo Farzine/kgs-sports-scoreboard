@@ -32,9 +32,9 @@ export function StandingsTable({
           )}
         </h3>
       )}
-      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-lg border border-border bg-card">
+      <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-lg border border-border bg-card tv:text-xl tv:leading-tight phone:text-lg">
         <thead>
-          <tr className="text-xs text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-right [&_th]:font-medium">
+          <tr className="text-xs text-muted-foreground [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-right [&_th]:font-medium tv:[&_th]:whitespace-nowrap">
             <th scope="col" className="w-10">
               <span className="sr-only">Place</span>
             </th>
@@ -83,7 +83,7 @@ export function StandingsTable({
               <tr
                 key={row.entryId}
                 className={cn(
-                  "[&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-2.5",
+                  "[&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-2.5 tv:[&_td]:py-2",
                   through && "bg-primary/12",
                 )}
               >
@@ -98,6 +98,7 @@ export function StandingsTable({
                   {row.rank}
                 </td>
                 <td
+                  data-fit
                   className="w-full max-w-0 truncate font-medium"
                   title={names.get(row.entryId)}
                 >
@@ -133,7 +134,9 @@ export function StandingsTable({
                     {row.buchholz}
                   </td>
                 )}
-                <td className="!pr-4 text-right score text-lg">{row.points}</td>
+                <td className="!pr-4 text-right score text-lg tv:text-xl">
+                  {row.points}
+                </td>
               </tr>
             );
           })}

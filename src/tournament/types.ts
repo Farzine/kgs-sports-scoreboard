@@ -159,6 +159,8 @@ export type Source =
 export interface SideSlot {
   source: Source;
   entryId: string | null;
+  /** An organiser put this entry here, whatever the source says. */
+  fixed?: string;
 }
 
 export interface FieldSlot {
@@ -209,6 +211,9 @@ export function bracketPart({
   const [, letter, number] = /^KO-([ULF])(\d+)/.exec(key) ?? [];
   return letter ? { part: PARTS[letter]!, number: Number(number) } : null;
 }
+
+export const isByeMatch = ({ sides }: Pick<MatchData, "sides">) =>
+  sides.some((side) => side.source.type === "bye");
 
 export const isDuel = (match: MatchData) => match.stage !== "round";
 

@@ -61,6 +61,7 @@ export function Podium({ competition }: { competition: CompetitionView }) {
                 />
               )}
               <p
+                data-fit
                 className={cn(
                   "leading-tight font-semibold text-balance",
                   place === 1

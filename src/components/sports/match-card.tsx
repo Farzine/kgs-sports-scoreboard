@@ -89,8 +89,9 @@ function SideRow({ match, side }: { match: MatchView; side: Side }) {
       )}
     >
       <span
+        data-fit
         className={cn(
-          "line-clamp-2 min-w-0 flex-1 leading-tight",
+          "line-clamp-2 min-w-0 flex-1 leading-tight tv:line-clamp-none tv:text-xl",
           winner === side && "font-semibold",
         )}
       >
@@ -130,7 +131,9 @@ function FieldRows({ match }: { match: MatchView }) {
             <span className="w-4 score text-lg text-muted-foreground">
               {slot.rank}
             </span>
-            <span className="min-w-0 flex-1 truncate">{slot.name}</span>
+            <span data-fit className="min-w-0 flex-1 truncate tv:text-lg">
+              {slot.name}
+            </span>
             <Score value={slot.primary} className="text-xl" />
           </li>
         ))}
@@ -177,7 +180,7 @@ export function MatchCard({
               className="size-7 transition-transform duration-200 group-hover:scale-120"
             />
           )}
-          <span className="truncate">
+          <span data-fit className="truncate">
             {context === "competition" && (
               <span className="font-medium">{match.competition} </span>
             )}

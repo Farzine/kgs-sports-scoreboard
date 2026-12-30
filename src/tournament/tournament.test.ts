@@ -15,7 +15,13 @@ import {
   suggestedGroups,
 } from "./draw";
 import { computeRound, cutSize, groupTables } from "./field";
-import { knockoutRounds, matchLabel, roundLabel } from "./labels";
+import {
+  knockoutRounds,
+  matchLabel,
+  numberedSource,
+  roundLabel,
+} from "./labels";
+import { matchNumbers } from "./numbers";
 import { computePlacements } from "./placements";
 import { reconcile, settledTies } from "./reconcile";
 import { computeStandings, openTies } from "./standings";
@@ -953,6 +959,70 @@ describe("Chess with six groups and double elimination", () => {
       F1: "winner U4-M1 v winner L5-M1",
     });
   });
+
+  it("numbers the matches like the bracket of the organiser", () => {
+    const { matches } = drawCompetition(
+      competition("chess", "groups_knockout", {
+        ...six,
+        elimination: "double",
+      }),
+      people(24),
+    );
+    const numbers = matchNumbers("chess", matches);
+    const shown = matches
+      .filter((match) => numbers.has(match.key))
+      .sort((x, y) => numbers.get(x.key)! - numbers.get(y.key)!)
+      .map(
+        (match) =>
+          `${matchLabel(match, knockoutRounds(matches), numbers)}: ${match.sides
+            .map((side) => numberedSource(side.source, matches, numbers))
+            .join(" v ")}`,
+      );
+    expect(shown).toEqual([
+      "Round 1, match 1: 2nd in Group B v 2nd in Group C",
+      "Round 1, match 2: 1st in Group E v 2nd in Group F",
+      "Round 1, match 3: 2nd in Group A v 2nd in Group D",
+      "Round 1, match 4: 1st in Group F v 2nd in Group E",
+      "Round 2, match 5: 1st in Group A v Winner of 1",
+      "Round 2, match 6: 1st in Group C v Winner of 2",
+      "Round 2, match 7: 1st in Group B v Winner of 3",
+      "Round 2, match 8: 1st in Group D v Winner of 4",
+      "Losers Round 1, match 9: Loser of 5 v Loser of 4",
+      "Losers Round 1, match 10: Loser of 6 v Loser of 3",
+      "Losers Round 1, match 11: Loser of 7 v Loser of 2",
+      "Losers Round 1, match 12: Loser of 8 v Loser of 1",
+      "Losers Round 2, match 13: Winner of 10 v Winner of 9",
+      "Losers Round 2, match 14: Winner of 12 v Winner of 11",
+      "Round 3, match 15: Winner of 5 v Winner of 6",
+      "Round 3, match 16: Winner of 7 v Winner of 8",
+      "Losers Round 3, match 17: Loser of 15 v Winner of 14",
+      "Losers Round 3, match 18: Loser of 16 v Winner of 13",
+      "Round 4, match 19: Winner of 15 v Winner of 16",
+      "Losers Round 4, match 20: Winner of 17 v Winner of 18",
+      "Losers Round 5, match 21: Loser of 19 v Winner of 20",
+      "Final: Winner of 19 v Winner of 21",
+    ]);
+    expect(matchNumbers("fifa", matches).size).toBe(0);
+  });
+
+  it.each(Array.from({ length: 30 }, (_, index) => index + 3))(
+    "never numbers a match before those it waits for: %i players",
+    (count) => {
+      const { matches } = drawCompetition(
+        competition("chess", "knockout", { elimination: "double" }),
+        people(count),
+      );
+      const numbers = matchNumbers("chess", matches);
+      // Everyone but the champion loses twice, without the second final.
+      expect(numbers.size).toBe(count * 2 - 2);
+      for (const match of matches)
+        for (const { source } of match.sides)
+          if ("matchKey" in source && numbers.has(source.matchKey))
+            expect(numbers.get(source.matchKey)).toBeLessThan(
+              numbers.get(match.key)!,
+            );
+    },
+  );
 
   it("leaves single elimination and other sports as they were", () => {
     const single = bracket("chess", { elimination: "single" });

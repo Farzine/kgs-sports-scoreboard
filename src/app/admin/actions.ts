@@ -339,6 +339,11 @@ export async function scheduleMatchAction(
   return action(matches.scheduleSchema, input, matches.scheduleMatch);
 }
 
+export async function editMatchAction(
+  input: z.input<typeof matches.editMatchSchema>,
+) {
+  return action(matches.editMatchSchema, input, matches.editMatch);
+}
 export async function swapPlayersAction(
   input: z.input<typeof matches.swapSchema>,
 ) {

@@ -61,7 +61,7 @@ One place in a competition: `participantIds`, `label` (the name of a team, or a 
 | `scheduledAt`, `venue`, `note`        | Schedule                                                                           |
 | `version`                             | Goes up with every change, so an old form cannot overwrite a newer score           |
 
-A double elimination uses the keys `KO-U` (upper bracket), `KO-L` (lower bracket), `KO-F1` and `KO-F2` (final). `round` is the order of play over both brackets. `bracketPart()` reads the key. `KO-F2` exists only while it is needed.
+A double elimination uses the keys `KO-U` (upper bracket), `KO-L` (lower bracket), `KO-F1` and `KO-F2` (final). `round` is the order of play over both brackets. `bracketPart()` reads the key. A side of a knockout match can have `fixed`, the entry an organiser put there. `source` stays, and `reconcile()` removes `fixed` when the results give the same entry. `KO-F2` exists only while it is needed.
 
 ### Scores by sport
 

@@ -6,6 +6,10 @@ import type { MatchView } from "@/server/views";
 import type { Side } from "@/sports";
 import { MatchState, Pieces, Score, Won } from "./match-card";
 
+/** A chess game has no score to show until it is over. */
+const hasScore = ({ summary }: MatchView) =>
+  summary !== null && summary.a !== "–";
+
 function Player({ match, side }: { match: MatchView; side: Side }) {
   const player = match.sides[side === "a" ? 0 : 1]!;
   const won = match.winner === side;
@@ -15,11 +19,17 @@ function Player({ match, side }: { match: MatchView; side: Side }) {
       className={cn(
         "flex min-w-0 flex-col gap-2 text-balance",
         side === "a" ? "items-end text-right" : "items-start text-left",
+        // There the names stand above the score, with room for one line.
+        hasScore(match) && "tv:items-center tv:text-center",
       )}
     >
       <span
+        data-fit
         className={cn(
           "max-w-full sporty text-[clamp(0.8125rem,0.2rem+3.2cqi,3rem)] leading-none break-words hyphens-auto",
+          hasScore(match)
+            ? "tv:text-[clamp(1.0625rem,0.2rem+4.4cqi,3.5rem)]"
+            : "tv:text-[clamp(1.25rem,0.3rem+5cqi,4rem)]",
           lost && "text-muted-foreground",
           won && "text-champion",
           !player.known && "text-xl font-medium text-muted-foreground",
@@ -70,8 +80,7 @@ export function Scoreboard({
   timezone: string;
   linked?: boolean;
 }) {
-  // A chess game has no score to show until it is over.
-  const summary = match.summary?.a === "–" ? null : match.summary;
+  const summary = hasScore(match) ? match.summary : null;
   const long = summary && Math.max(summary.a.length, summary.b.length) > 4;
   const size = long
     ? "text-[clamp(1.4rem,0.6rem+3.7cqi,3.75rem)]"
@@ -110,9 +119,16 @@ export function Scoreboard({
         </span>
         <MatchState match={match} timezone={timezone} />
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 px-2.5 py-7 lg:py-9 @sm:gap-4 @sm:px-4 @2xl:gap-8 @2xl:px-6">
+      <div
+        className={cn(
+          "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 px-2.5 py-7 lg:py-9 @sm:gap-4 @sm:px-4 @2xl:gap-8 @2xl:px-6",
+          summary && "tv:grid-cols-2 tv:gap-x-8 tv:gap-y-5 tv:py-6",
+        )}
+      >
         <Player match={match} side="a" />
-        <div className="text-center">
+        <div
+          className={cn("text-center", summary && "tv:order-1 tv:col-span-2")}
+        >
           {summary ? (
             <p
               className={cn(
@@ -139,7 +155,7 @@ export function Scoreboard({
         </div>
         <Player match={match} side="b" />
         {summary?.current && match.status === "live" && (
-          <p className="col-span-3 mx-auto inline-flex items-center gap-3 rounded-md border border-border bg-secondary px-3 py-2 whitespace-nowrap">
+          <p className="col-span-3 mx-auto inline-flex items-center gap-3 rounded-md border border-border bg-secondary px-3 py-2 whitespace-nowrap tv:order-2 tv:col-span-2">
             <span className="text-sm text-muted-foreground">
               {summary.current.label}
             </span>

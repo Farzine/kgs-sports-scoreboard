@@ -147,12 +147,17 @@ test("every time has 12 hours with AM or PM", async ({ page }) => {
   await expect(page.locator("input[type=time]")).toHaveCount(0);
 });
 
-for (const reducedMotion of ["reduce", "no-preference"] as const)
-  test(`no TV screen is cut off, motion: ${reducedMotion}`, async ({
+for (const [reducedMotion, width, height] of [
+  ["reduce", 1920, 1080],
+  ["no-preference", 1920, 1080],
+  ["reduce", 1080, 1920],
+  ["reduce", 1366, 768],
+] as const)
+  test(`no TV screen is cut off, ${width} by ${height}, motion: ${reducedMotion}`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
-    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.setViewportSize({ width, height });
     await page.goto("/display");
     const scene = page.locator("section[aria-label]").first();
     await expect(scene).toBeVisible();
@@ -174,7 +179,13 @@ for (const reducedMotion of ["reduce", "no-preference"] as const)
               child.childElementCount === 0 &&
               child.textContent &&
               box.width > 1 &&
-              (box.right > innerWidth || box.bottom > innerHeight)
+              (box.right > innerWidth ||
+                box.bottom > innerHeight ||
+                // A name that does not fit is as bad.
+                (box.width > 20 &&
+                  getComputedStyle(child).overflow === "hidden" &&
+                  (child.scrollWidth > child.clientWidth + 1 ||
+                    child.scrollHeight > child.clientHeight + 3)))
             );
           })
           .map((child) => child.textContent),

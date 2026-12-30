@@ -2,10 +2,15 @@ import { ClipboardPen, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  BracketEditor,
+  EditMatchButton,
+} from "@/components/admin/bracket-editor";
 import { CompetitionForm } from "@/components/admin/competition-form";
 import {
   DangerZone,
   EntriesDesk,
+  LateEntries,
   PublishButton,
   SwapPlayers,
 } from "@/components/admin/entries-desk";
@@ -129,7 +134,7 @@ export default async function CompetitionPage({
           <DangerZone competition={target} drawn={drawn} />
         </>
       ) : drawn ? (
-        renderDraw()
+        await renderDraw()
       ) : canManage ? (
         await renderEntries()
       ) : (
@@ -138,24 +143,29 @@ export default async function CompetitionPage({
     </>
   );
 
-  async function renderEntries() {
+  /** Participants of the event who can still be added. */
+  async function freePeople() {
     const { participants } = await listParticipants(user, event.id);
     const inside = new Set(
       competition!.allowRepeatEntries
         ? []
         : entries.flatMap((entry) => entry.people.map((person) => person.id)),
     );
+    return participants
+      .filter(
+        (person) => person.status !== "withdrawn" && !inside.has(person.id),
+      )
+      .map(({ id, name, department }) => ({ id, name, department }));
+  }
+
+  async function renderEntries() {
     return (
       <EntriesDesk
         competition={target}
         kind={competition!.entryKind}
         format={format}
         entries={entries}
-        people={participants
-          .filter(
-            (person) => person.status !== "withdrawn" && !inside.has(person.id),
-          )
-          .map(({ id, name, department }) => ({ id, name, department }))}
+        people={await freePeople()}
         problem={drawProblem(competition!, entries)}
         canShuffle={
           !drawProblem(
@@ -165,7 +175,6 @@ export default async function CompetitionPage({
         }
         groups={groups}
         qualifiers={cut?.through ?? qualifiersPerGroup}
-        autoGroups={!cut && competition!.structure.autoGroups}
         size={cut?.size}
       />
     );
@@ -213,7 +222,7 @@ export default async function CompetitionPage({
     );
   }
 
-  function renderDraw() {
+  async function renderDraw() {
     const places = matches.flatMap((match) =>
       match.stage === "knockout" && match.round === 1
         ? match.sides.flatMap((side, index) =>
@@ -233,9 +242,23 @@ export default async function CompetitionPage({
     const extras = matches.filter((match) => match.stage === "extra");
     const knockout = matches.some((match) => match.stage === "knockout");
     const arranging = groups && !cut && canManage && !competition!.started;
+    const roundGroups = canManage && renderRoundGroups();
+    // The groups have their own buttons to remove somebody.
+    const onBoard =
+      arranging || (roundGroups && competition!.rounds.length === 1);
     return (
       <div className="space-y-10">
-        {canManage && renderRoundGroups()}
+        {canManage && (
+          <LateEntries
+            competition={target}
+            kind={competition!.entryKind}
+            entries={entries}
+            people={await freePeople()}
+            groups={groups?.length ?? 0}
+            listed={!onBoard}
+          />
+        )}
+        {roundGroups}
         {arranging && (
           <GroupBoard
             competitionId={id}
@@ -254,8 +277,45 @@ export default async function CompetitionPage({
           )}
         {knockout && (
           <section>
-            <h2 className="mb-4 text-xl">Bracket</h2>
-            <Bracket competition={competition!} timezone={event.timezone} />
+            <h2 className="mb-1 text-xl">Bracket</h2>
+            {canManage ? (
+              <BracketEditor
+                entries={entries.map(({ id, name }) => ({ id, name }))}
+                matches={matches
+                  .filter((match) => match.stage === "knockout")
+                  .map((match) => ({
+                    id: match.id,
+                    version: match.version,
+                    label: match.label,
+                    round: match.round,
+                    at: toLocalInput(match.scheduledAt, event.timezone),
+                    venue: match.venue,
+                    hasScore:
+                      match.status !== "scheduled" || match.score !== null,
+                    follows: match.key === "KO-F2",
+                    sides: match.sides.map(
+                      ({ entryId, name, source, fixed }) => ({
+                        entryId,
+                        name,
+                        source,
+                        fixed,
+                        bye: name === "Bye",
+                      }),
+                    ),
+                  }))}
+              >
+                <p className="mb-5 text-muted-foreground">
+                  Choose a match to change its players, time or place.
+                </p>
+                <Bracket
+                  competition={competition!}
+                  timezone={event.timezone}
+                  Edit={EditMatchButton}
+                />
+              </BracketEditor>
+            ) : (
+              <Bracket competition={competition!} timezone={event.timezone} />
+            )}
           </section>
         )}
         {canManage &&
@@ -264,6 +324,10 @@ export default async function CompetitionPage({
               match.stage === "knockout" &&
               match.status !== "scheduled" &&
               !isBye(match),
+          ) &&
+          // The names can be changed in the bracket itself.
+          matches.some((match) =>
+            match.sides.some((side) => !side.known && !side.from),
           ) &&
           places.length > 1 && (
             <section>

@@ -33,7 +33,11 @@ export function matchData(match: MatchData): MatchData {
     group: match.group,
     position: match.position,
     thirdPlace: match.thirdPlace,
-    sides: match.sides.map(({ source, entryId }) => ({ source, entryId })),
+    sides: match.sides.map(({ source, entryId, fixed }) => ({
+      source,
+      entryId,
+      ...(fixed && { fixed }),
+    })),
     field: match.field.map(({ entryId, data, version }) => ({
       entryId,
       data,

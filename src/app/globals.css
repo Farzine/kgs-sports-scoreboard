@@ -148,6 +148,14 @@
   --ring: var(--sport);
 }
 
+/* The TV display, and small screens that open it. */
+@custom-variant tv (&:where([data-tv], [data-tv] *));
+@custom-variant phone {
+  @media (width < 40rem), (height < 31rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-card: var(--card);
@@ -295,6 +303,34 @@
   html:has([data-tv]) {
     font-size: clamp(12px, min(1.12vw, 2vh), 60px);
   }
+  @media (orientation: portrait) {
+    html:has([data-tv]) {
+      font-size: clamp(12px, min(2.1vw, 1.25vh), 60px);
+    }
+  }
+  /* A phone is held in the hand and can scroll. */
+  @media (width < 40rem), (height < 31rem) {
+    html:has([data-tv]) {
+      font-size: 16px;
+    }
+  }
+  /* Names stay on one line. Fit makes a long one a little smaller. */
+  @media (width >= 40rem) and (height >= 31rem) {
+    [data-tv] [data-fit] {
+      white-space: nowrap;
+    }
+  }
+  /* Read from across a room: small text is larger, grey text is brighter. */
+  [data-tv] {
+    --text-xs: 1rem;
+    --text-sm: 1rem;
+    --text-base: 1.125rem;
+    --text-lg: 1.25rem;
+  }
+  [data-tv],
+  [data-tv] [data-sport] {
+    --muted-foreground: color-mix(in oklab, var(--sport, #fff) 15%, #dde2de);
+  }
   body {
     background: var(--background);
     color: var(--foreground);
@@ -318,6 +354,29 @@
   summary,
   select {
     cursor: pointer;
+  }
+}
+
+/* A bracket is drawn whole on a wide screen, and round by round on a phone. */
+@layer components {
+  .bracket-board {
+    display: none;
+  }
+  @media (width >= 64rem) {
+    .bracket-board {
+      display: block;
+    }
+    .bracket-swipe {
+      display: none;
+    }
+  }
+  @media (width >= 40rem) and (height >= 31rem) {
+    [data-tv] .bracket-board {
+      display: block;
+    }
+    [data-tv] .bracket-swipe {
+      display: none;
+    }
   }
 }
 

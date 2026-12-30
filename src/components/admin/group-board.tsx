@@ -14,8 +14,16 @@ import { arrangeGroupsAction, removeEntryAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { cn, plural } from "@/lib/utils";
-import { assignGroups, groupName, groupOrder } from "@/tournament/draw";
-import { useRun } from "./run";
+import { addGroup, dropGroup } from "@/tournament/change";
+import { groupName } from "@/tournament/draw";
+import { useRun, type Ask } from "./run";
+
+export const askToRemove = (name: string): Ask => ({
+  title: `Remove ${name}?`,
+  body: "Their matches are removed. Everyone else keeps their place and their scores.",
+  action: "Remove",
+  danger: true,
+});
 
 interface Place {
   group: number;
@@ -37,7 +45,6 @@ export function GroupBoard({
   names,
   qualifiers,
   drawn,
-  auto = false,
   size,
   round,
   title = "Groups",
@@ -50,11 +57,9 @@ export function GroupBoard({
   /** Places that go through per group. */
   qualifiers: number;
   drawn: boolean;
-  /** The number of groups still follows the number of entries. */
-  auto?: boolean;
   /**
-   * Most entries in a group. The number of groups is then fixed, and a player
-   * who comes to a full group swaps places with someone there.
+   * Most entries in a group. A player who comes to a full group swaps places
+   * with someone there.
    */
   size?: number;
   /** For ranked rounds, which have new groups each time. */
@@ -93,13 +98,15 @@ export function GroupBoard({
     focus.current = null;
   }, [groups]);
 
-  async function save(next: string[][]) {
+  async function save(next: string[][], ask?: Ask) {
     if (JSON.stringify(next) === JSON.stringify(groups)) return;
     const mine = ++saves.current;
-    setDraft(next);
+    // With a question first, nothing changes before the answer.
+    if (!ask) setDraft(next);
     setSaving((count) => count + 1);
-    const result = await run(() =>
-      arrangeGroupsAction({ competitionId, groups: next, round }),
+    const result = await run(
+      () => arrangeGroupsAction({ competitionId, groups: next, round }),
+      { ask },
     );
     setSaving((count) => count - 1);
     if (!result?.ok && mine === saves.current) setDraft(null);
@@ -132,8 +139,28 @@ export function GroupBoard({
     void save(next);
   }
 
-  const resize = (count: number) =>
-    save([...assignGroups(groupOrder(groups), count).values()]);
+  function remove(index: number) {
+    const { length } = groups[index]!;
+    return save(
+      dropGroup(groups, index),
+      length || index < groups.length - 1
+        ? {
+            title: `Delete group ${groupName(index)}?`,
+            body: [
+              length &&
+                `${length === 1 ? "Its player moves" : `Its ${length} players move`} to the other groups. Nobody else changes groups.`,
+              index < groups.length - 1 &&
+                "The groups after it move up one letter.",
+              drawn && "The matches are made and timed again.",
+            ]
+              .filter(Boolean)
+              .join(" "),
+            action: "Delete group",
+            danger: true,
+          }
+        : undefined,
+    );
+  }
 
   /** The place under the pointer, or null outside the groups. */
   function placeAt(id: string): Place | null {
@@ -232,11 +259,15 @@ export function GroupBoard({
   });
 
   const total = groups.flat().length;
+  // Later rounds get their groups from the results.
+  const resizable = !round || round === 1;
   // Once drawn, every group must stay big enough to play.
+  const least = drawn ? Math.max(2, size ? 2 : qualifiers) : 0;
   const canGrow =
-    groups.length < MOST_GROUPS &&
-    (!drawn ||
-      Math.floor(total / (groups.length + 1)) >= Math.max(2, qualifiers));
+    groups.length < MOST_GROUPS && total >= least * (groups.length + 1);
+  const canShrink =
+    groups.length > (size ? 2 : 1) &&
+    (!size || total <= size * (groups.length - 1));
 
   return (
     <section>
@@ -252,18 +283,19 @@ export function GroupBoard({
             {drawn &&
               ` You can change this until the first ${size ? "result of the round" : "score"} is entered.`}
             {drawn && !size && " Groups of another size get a new schedule."}
-            {auto &&
-              " Their number follows the number of entries until you change something here."}
+            {resizable &&
+              (drawn || groups.length > 1) &&
+              " When you add players or groups, the others stay where they are."}
           </p>
         </div>
-        {!size && (
+        {resizable && (
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               size="icon"
               aria-label="Fewer groups"
-              disabled={groups.length <= 1}
-              onClick={() => resize(groups.length - 1)}
+              disabled={!canShrink || pending}
+              onClick={() => remove(groups.length - 1)}
             >
               <Minus />
             </Button>
@@ -275,7 +307,7 @@ export function GroupBoard({
               size="icon"
               aria-label="More groups"
               disabled={!canGrow}
-              onClick={() => resize(groups.length + 1)}
+              onClick={() => save(addGroup(groups, least))}
             >
               <Plus />
             </Button>
@@ -300,13 +332,30 @@ export function GroupBoard({
                 line >= 0 && "border-primary",
               )}
             >
-              <h3 className="flex items-baseline justify-between border-b border-border px-4 py-2.5 text-lg">
+              <h3 className="flex min-h-13 items-center border-b border-border py-1 pr-1 pl-4 text-lg">
                 Group {groupName(group)}
-                <span className="font-sans text-sm font-normal text-muted-foreground">
+                <span className="mr-3 ml-auto font-sans text-sm font-normal text-muted-foreground">
                   {size
                     ? `${members.length} of ${size}`
                     : plural(members.length, "entry", "entries")}
                 </span>
+                {resizable && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    disabled={!canShrink || pending}
+                    title={
+                      canShrink
+                        ? undefined
+                        : "The other groups have no room for these players"
+                    }
+                    aria-label={`Delete group ${groupName(group)}`}
+                    onClick={() => remove(group)}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
               </h3>
               <ol className="min-h-14 py-1">
                 {members.map((id, index) => (
@@ -357,7 +406,7 @@ export function GroupBoard({
                         </option>
                       ))}
                     </Select>
-                    {!drawn && (
+                    {resizable && (
                       <Button
                         variant="ghost"
                         size="icon"
@@ -365,8 +414,16 @@ export function GroupBoard({
                         disabled={pending}
                         aria-label={`Remove ${names[id]}`}
                         onClick={() =>
-                          run(() =>
-                            removeEntryAction({ competitionId, entryId: id }),
+                          run(
+                            (confirmed) =>
+                              removeEntryAction({
+                                competitionId,
+                                entryId: id,
+                                confirmed,
+                              }),
+                            {
+                              ask: drawn ? askToRemove(names[id]!) : undefined,
+                            },
                           )
                         }
                       >

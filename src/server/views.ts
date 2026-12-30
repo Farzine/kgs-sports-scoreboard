@@ -11,9 +11,12 @@ import { computeRound, type RoundTable } from "@/tournament/field";
 import {
   knockoutRounds,
   matchLabel,
+  numberedSource,
+  roundName,
   roundLabel,
   sourceLabel,
 } from "@/tournament/labels";
+import { matchNumbers } from "@/tournament/numbers";
 import { computePlacements, type Placement } from "@/tournament/placements";
 import { reconcile, settledTies, type Tie } from "@/tournament/reconcile";
 import { computeStandings, type StandingRow } from "@/tournament/standings";
@@ -59,6 +62,8 @@ export interface SideView {
   name: string;
   known: boolean;
   source: string;
+  /** Chosen by an organiser instead of the results. */
+  fixed: boolean;
   /** Key of the match this place depends on. */
   from: string | null;
 }
@@ -83,6 +88,10 @@ export interface MatchView {
   sport: Sport;
   competition: string;
   label: string;
+  /** The label without the number of the match. */
+  roundName: string;
+  /** Its number in the bracket, where matches have one. */
+  number: number | null;
   stage: Stage;
   round: number;
   group: string | null;
@@ -182,6 +191,7 @@ export function buildCompetition(
 
   const raw = matchDocs.map(matchData);
   const lastRound = knockoutRounds(raw);
+  const inBracket = matchNumbers(doc.sport, raw);
   const knockoutLabels = raw
     .filter((match) => match.stage === "knockout")
     .map((match) => ({
@@ -210,17 +220,23 @@ export function buildCompetition(
     const row = raw[index]!;
     const bye = match.result?.type === "bye";
     // A round robin is one group, so its letter means nothing to anyone.
-    const label = matchLabel(
-      doc.format === "round_robin" ? { ...row, group: null } : row,
-      lastRound,
-    );
+    const shown = doc.format === "round_robin" ? { ...row, group: null } : row;
+    const label =
+      match.stage === "round"
+        ? roundLabel(row, data.structure)
+        : matchLabel(shown, lastRound, inBracket);
     return {
       id: String(match._id),
       key: match.key,
       competitionId: id,
       sport: doc.sport,
       competition: doc.name,
-      label: match.stage === "round" ? roundLabel(row, data.structure) : label,
+      label,
+      roundName:
+        match.stage === "round"
+          ? label
+          : roundName(shown, lastRound, inBracket),
+      number: inBracket.get(match.key) ?? null,
       stage: match.stage,
       round: match.round,
       group: match.group,
@@ -239,15 +255,18 @@ export function buildCompetition(
       startedAt: iso(match.startedAt),
       completedAt: iso(match.completedAt),
       sides: row.sides.map((side) => {
-        const source = sourceLabel(
-          side.source,
-          (key) => numbers.get(key) ?? "earlier match",
-        );
+        const source = inBracket.size
+          ? numberedSource(side.source, raw, inBracket)
+          : sourceLabel(
+              side.source,
+              (key) => numbers.get(key) ?? "earlier match",
+            );
         return {
           entryId: side.entryId,
           known: side.entryId !== null,
           name: side.entryId ? nameOf(side.entryId) : source,
           source,
+          fixed: Boolean(side.fixed),
           from: "matchKey" in side.source ? side.source.matchKey : null,
         };
       }),

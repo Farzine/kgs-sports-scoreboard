@@ -12,6 +12,7 @@ import {
   type CompetitionData,
   type EntryData,
   type MatchData,
+  type SideSlot,
   type Source,
 } from "./types";
 
@@ -32,6 +33,12 @@ export interface Reconciliation {
   discards: string[];
   /** Ties an organiser has to settle before anyone can move on. */
   ties: Tie[];
+}
+
+/** One side of a bracket match, and who belongs there by the results. */
+interface Place {
+  side: SideSlot;
+  own: { entryId: string | null; bye: boolean };
 }
 
 /**
@@ -112,33 +119,66 @@ export function reconcile(
       }
     };
 
-    for (const match of knockout) {
-      const wanted = match.sides.map((side) => resolve(side.source));
-      const moved = match.sides.some(
-        (side, index) => side.entryId !== wanted[index]!.entryId,
+    // Every source of a round lies in an earlier one, so a round is settled at
+    // once: a place set by hand gives way where the results say otherwise.
+    const rounds = Map.groupBy(knockout, (match) => match.round);
+    for (const round of rounds.values()) {
+      const places = round.flatMap((match) =>
+        match.sides.map((side) => ({ side, own: resolve(side.source) })),
       );
-      if (moved) {
-        if (hasProgress(match)) discards.add(match.key);
-        match.sides.forEach((side, index) => {
-          side.entryId = wanted[index]!.entryId;
-        });
-        match.status = "scheduled";
-        match.score = null;
-        match.result = null;
-      }
-
-      const byeAt = wanted.findIndex((side) => side.bye);
-      const through = byeAt === 0 ? "b" : "a";
-      const waiting = match.sides[byeAt === 0 ? 1 : 0]?.entryId;
-      if (byeAt !== -1 && waiting) {
-        match.status = "completed";
-        match.result = { outcome: through, type: "bye" };
-      } else if (match.result?.type === "bye") {
-        match.status = "scheduled";
-        match.result = null;
-      }
+      settleByHand(places);
+      for (const match of round) settleMatch(match, places);
     }
     reconcileFinal();
+  }
+
+  /** Nobody can be in two places of one round. The results count then. */
+  function settleByHand(places: Place[]) {
+    const inPlace = ({ side, own }: Place) => side.fixed ?? own.entryId;
+    for (const { side, own } of places)
+      if (side.fixed === own.entryId) delete side.fixed;
+    for (;;) {
+      const twice = places.find(
+        (place) =>
+          place.side.fixed &&
+          places.some(
+            (other) => other !== place && inPlace(other) === place.side.fixed,
+          ),
+      );
+      if (!twice) return;
+      delete twice.side.fixed;
+    }
+  }
+
+  function settleMatch(match: MatchData, places: Place[]) {
+    const wanted = match.sides.map((side) =>
+      side.fixed
+        ? { entryId: side.fixed, bye: false }
+        : places.find((place) => place.side === side)!.own,
+    );
+    const moved = match.sides.some(
+      (side, index) => side.entryId !== wanted[index]!.entryId,
+    );
+    if (moved) {
+      if (hasProgress(match)) discards.add(match.key);
+      match.sides.forEach((side, index) => {
+        side.entryId = wanted[index]!.entryId;
+      });
+      match.status = "scheduled";
+      match.score = null;
+      match.result = null;
+    }
+
+    const byeAt = wanted.findIndex((side) => side.bye);
+    const through = byeAt === 0 ? "b" : "a";
+    const waiting = match.sides[byeAt === 0 ? 1 : 0]?.entryId;
+    if (byeAt !== -1 && waiting) {
+      match.status = "completed";
+      match.result = { outcome: through, type: "bye" };
+    } else if (match.result?.type === "bye") {
+      match.status = "scheduled";
+      match.result = null;
+    }
   }
 
   /**

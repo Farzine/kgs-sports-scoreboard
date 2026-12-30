@@ -23,7 +23,7 @@ What the software counts and how it decides. Organisers can change most numbers 
 
 ### Groups
 
-- Players are spread over the groups by their order, so that every group is about as strong and as big as the others. The number of groups follows the number of entries: 2, 4, 8 or 16 groups with at least three in each and one more than go through. So the knockout has no byes. With fewer entries there is one group. An organiser can choose another number, which spreads everyone again.
+- Players are spread over the groups by their order, so that every group is about as strong and as big as the others. The number of groups follows the number of entries: 2, 4, 8 or 16 groups with at least three in each and one more than go through. So the knockout has no byes. With fewer entries there is one group. Once there are two groups or more, nobody is moved any more: newcomers join the smallest group or the one you choose, a new group starts empty, and the players of a deleted group go to the smallest others. **Draw at random** spreads everyone again.
 - An organiser can put anyone in another group. Groups may differ in size. Each needs at least two entries, and at least as many as go through.
 - Number and members can change until the first score is entered.
 
@@ -36,7 +36,10 @@ What the software counts and how it decides. Organisers can change most numbers 
 - A bye exists only in the first upper round. In the lower bracket, a player without an opponent goes straight to the next match.
 - A walkover counts as a loss. Someone who has gone home needs one in the lower bracket too.
 - Players who have met can meet again in the lower bracket and in the final. The bracket puts this off where it can. Group mates can meet again there too.
+- An organiser can put another player into a bracket match. That choice counts instead of the results, until the results name the same player or bring the chosen player into another match of that round. Then the results count again. Winners and losers still move on by themselves.
+- **Entries can change after the draw.** Matches that are not concerned stay with their scores and times. In a group, a newcomer meets everyone, and the matches of someone who is removed no longer count. In a knockout, a newcomer takes the bye of the weakest player. A full bracket doubles before the first score: everyone gets a bye and then meets the same opponent as before.
 - **Chess with 6 groups, 2 through and double elimination** has a fixed bracket. Round 1 is 2B v 2C, 1E v 2F, 2A v 2D and 1F v 2E. Their winners meet 1A, 1C, 1B and 1D, in this order. Here 1C and 2C, or 1D and 2D, can meet again one round before the upper final.
+- **Chess with double elimination** numbers its matches in the order of play, for any number of groups. The bracket runs from left to right with "Round 1", "Losers Round 1" and so on, and open places say "Loser of 8" or "1st in Group A". A bye is not shown and has no number. The schedule follows the numbers.
 
 ### Level on points
 

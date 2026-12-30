@@ -30,7 +30,9 @@ function Clock({ timezone }: { timezone: string }) {
     };
   }, []);
   return (
-    <time className="score text-3xl">{now && formatClock(now, timezone)}</time>
+    <time className="shrink-0 score text-3xl whitespace-nowrap phone:ml-auto phone:text-lg">
+      {now && formatClock(now, timezone)}
+    </time>
   );
 }
 
@@ -119,7 +121,7 @@ export function Rotator({
         if (event.key === "ArrowLeft") go(-1);
       }}
     >
-      <header className="relative isolate flex items-center gap-6 overflow-hidden bg-secondary px-[3vw] py-[1.7vh]">
+      <header className="relative isolate flex items-center gap-6 overflow-hidden bg-secondary px-[3vw] py-[1.7vh] portrait:flex-wrap portrait:gap-x-5 portrait:gap-y-2 phone:gap-x-3 phone:gap-y-1 phone:px-4 phone:py-2">
         <span
           aria-hidden
           className="absolute inset-0 -z-10 opacity-60 patterned"
@@ -128,24 +130,28 @@ export function Rotator({
           key={scene.sport}
           sport={scene.sport}
           large
-          className="size-22 animate-rise"
+          className="size-22 animate-rise phone:size-11"
         />
-        <h1 className="flex min-w-0 flex-1 items-center gap-6">
-          <span className="sporty text-6xl whitespace-nowrap text-primary">
+        <h1 className="flex min-w-0 flex-1 items-center gap-6 portrait:order-last portrait:basis-full portrait:gap-4 phone:gap-2.5">
+          <span className="sporty text-5xl whitespace-nowrap text-primary phone:text-2xl">
             {name}
           </span>
-          <span className="line-clamp-2 text-3xl leading-tight font-semibold text-balance">
+          <span className="text-2xl leading-tight font-semibold text-balance phone:text-base">
             {scene.title}
           </span>
         </h1>
-        {live > 0 && <LiveBadge className="text-2xl">{live} live</LiveBadge>}
-        {brand}
+        {live > 0 && (
+          <LiveBadge className="shrink-0 text-2xl portrait:mr-auto phone:text-sm">
+            {live} live
+          </LiveBadge>
+        )}
+        <div className="shrink-0 portrait:ml-auto phone:hidden">{brand}</div>
         <Clock timezone={timezone} />
       </header>
       <section
         key={scene.key}
         aria-label={`${name}: ${scene.title}`}
-        className="flex min-h-0 flex-1 animate-in flex-col justify-center px-[3vw] py-[2.5vh] duration-500 ease-out fade-in slide-in-from-right-16"
+        className="flex min-h-0 flex-1 animate-in flex-col justify-center px-[3vw] py-[2.5vh] duration-500 ease-out fade-in slide-in-from-right-16 phone:justify-start phone:overflow-y-auto phone:px-4"
       >
         {scene.content}
       </section>
@@ -160,9 +166,11 @@ export function Rotator({
           />
         )}
       </div>
-      <footer className="flex h-[7vh] items-center gap-4 border-t border-border bg-secondary px-[3vw]">
-        <p className="flex-1 truncate text-lg">{message}</p>
-        <div className="flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+      <footer className="flex h-[7vh] items-center gap-4 border-t border-border bg-secondary px-[3vw] portrait:h-auto portrait:flex-wrap portrait:justify-between portrait:py-2 phone:h-14 phone:flex-nowrap phone:gap-1 phone:px-2">
+        <p className="min-w-0 flex-1 text-lg portrait:basis-1/2 phone:hidden">
+          {message}
+        </p>
+        <div className="flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 phone:opacity-100">
           <button
             type="button"
             className={control}
@@ -189,7 +197,7 @@ export function Rotator({
           </button>
           <button
             type="button"
-            className={control}
+            className={cn(control, "phone:hidden")}
             onClick={() =>
               document.fullscreenElement
                 ? document.exitFullscreen()
@@ -201,7 +209,7 @@ export function Rotator({
           </button>
         </div>
         {/* Which sport is on. A click keeps the screen on that sport. */}
-        <nav aria-label="Keep this screen on">
+        <nav aria-label="Keep this screen on" className="phone:ml-auto">
           <ul className="flex items-center gap-1">
             {sports
               .filter((item) => !only || item.sport === only)
@@ -212,10 +220,10 @@ export function Rotator({
                     aria-current={
                       item.sport === scene.sport ? "true" : undefined
                     }
-                    className="flex h-[5vh] items-center gap-2 rounded-md px-3 sporty text-muted-foreground aria-[current]:bg-sport aria-[current]:text-primary-foreground"
+                    className="flex h-[5vh] items-center gap-2 rounded-md px-3 sporty whitespace-nowrap text-muted-foreground aria-[current]:bg-sport aria-[current]:text-primary-foreground portrait:h-11 phone:h-11 phone:px-1.5"
                   >
                     <Emblem sport={item.sport} className="size-7" />
-                    {item.name}
+                    <span className="phone:sr-only">{item.name}</span>
                   </Link>
                 </li>
               ))}

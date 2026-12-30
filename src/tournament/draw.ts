@@ -319,6 +319,15 @@ export function buildDoubleElimination(slots: Source[]): MatchData[] {
   return matches;
 }
 
+/** The knockout that the settings ask for. */
+export const buildBracket = (
+  { elimination, thirdPlace }: CompetitionData["structure"],
+  slots: Source[],
+) =>
+  elimination === "double"
+    ? buildDoubleElimination(slots)
+    : buildKnockout(slots, thirdPlace);
+
 const isByeSource = (source: Source) => source.type === "bye";
 
 /** One match for each heat and run. Heats of a group carry its letter. */
@@ -449,10 +458,7 @@ export function drawCompetition(
     .toSorted((x, y) => x.seed - y.seed)
     .map((entry) => entry.id);
   const none = new Map<string, string[]>();
-  const knockout = (slots: Source[]) =>
-    structure.elimination === "double"
-      ? buildDoubleElimination(slots)
-      : buildKnockout(slots, structure.thirdPlace);
+  const knockout = (slots: Source[]) => buildBracket(structure, slots);
 
   switch (format) {
     case "knockout":

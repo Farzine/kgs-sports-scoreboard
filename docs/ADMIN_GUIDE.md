@@ -30,8 +30,8 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
    For this the file, with its names and email addresses, is sent to OpenRouter. The app asks OpenRouter to use only providers that do not collect the data. Choose **Import as it is** if the list must not leave the company. The button needs an OpenRouter key on the server, see [Deployment](DEPLOYMENT.md).
 
 3. **Competitions.** Create one for every tournament. Choose the sport, the format and the scoring. [Scoring rules](SPORTS_SCORING_RULES.md) explains each setting.
-4. Add the entries. In a competition for teams, give the team a name and choose its players there. The same person can play for another team in another competition. Put the entries in order of strength if you want a seeded draw, then **make the draw**. Entries are fixed after that.
-   With **groups and knockout** you see the groups before the draw. Their number follows the number of entries until you change something. Plus and minus change how many there are. Drag a player by the dots to another place or group, by mouse or by touch. With a keyboard, use the arrow keys on the dots, or choose the group from the list. Then **Draw with these groups**, or let **Draw at random** make new ones. You can still change the groups after the draw, until the first score is entered. When a group gets bigger or smaller, all matches of the competition are planned again.
+4. Add the entries. In a competition for teams, give the team a name and choose its players there. The same person can play for another team in another competition. Put the entries in order of strength if you want a seeded draw, then **make the draw**. You can still add and remove players after that, see below.
+   With **groups and knockout** you see the groups before the draw. The first players you add decide how many there are. After that, everyone stays where they are: newcomers join the smallest group, plus adds an empty one, and the bin beside the name of a group deletes it. Drag a player by the dots to another place or group, by mouse or by touch. With a keyboard, use the arrow keys on the dots, or choose the group from the list. Then **Draw with these groups**, or let **Draw at random** make new ones. You can still change the groups after the draw, until the first score is entered. When a group gets bigger or smaller, all matches of the competition are planned again.
 
    A **Need for Speed** competition starts with six groups of up to four. **Add players** below a group opens the list of participants. Whoever is in a group already is not in the list. If a group is full, a player you move there swaps places with the one you drop them on. The best two of each group go on: four groups of three, two groups of four, then the final of four. The settings change the size of the groups, how many go through and the groups of each round. The app fills the later rounds when all groups of a round are closed. You can change those groups too, on the page of the competition, until somebody in that round has a result.
 
@@ -54,7 +54,7 @@ Accounts are made under **Settings, Accounts**. There is no public registration.
 
 6. **Publish** each competition. Until then the public cannot see it.
 7. On the Events page, set the status to upcoming and choose **Show on public site**.
-8. **Settings, TV display** decides what the television shows, in which order and for how long. Open `/display` on the television and press the full-screen button. Every screen shows one sport. To keep a television on one sport, click that sport at the bottom, or open for example `/display?sport=chess`.
+8. **Settings, TV display** decides what the television shows, in which order and for how long. Open `/display` on the television and press the full-screen button. It fits any screen, also one that stands upright. On a phone it scrolls. Every screen shows one sport. To keep a television on one sport, click that sport at the bottom, or open for example `/display?sport=chess`.
 
 ## During the event
 
@@ -80,17 +80,38 @@ If two people score the same match, the second one is told that the score change
 
 ## Fixing mistakes
 
-| Problem                        | What to do                                                                                                                              |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Wrong score, still live        | Change it                                                                                                                               |
-| Wrong final result             | Open the match, **Correct the result**                                                                                                  |
-| Made final too early           | **Reopen**. The score stays                                                                                                             |
-| The match has to start again   | **Reset**. The score is cleared                                                                                                         |
-| Reset or corrected by accident | **History of this match**, then **Undo**                                                                                                |
-| Two players in the wrong place | Competitions, the competition, **Change who meets in the knockout**. Until the first knockout match starts, also for places from groups |
-| Someone in the wrong group     | Competitions, the competition, **Groups**. Only before the first score                                                                  |
-| A tie put in the wrong order   | Results, **Settled ties**, change the order                                                                                             |
-| Wrong draw                     | Competition settings, **Clear the draw**. You type the name of the competition to confirm                                               |
+| Problem                                      | What to do                                                                                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Wrong score, still live                      | Change it                                                                                                                               |
+| Wrong final result                           | Open the match, **Correct the result**                                                                                                  |
+| Made final too early                         | **Reopen**. The score stays                                                                                                             |
+| The match has to start again                 | **Reset**. The score is cleared                                                                                                         |
+| Reset or corrected by accident               | **History of this match**, then **Undo**                                                                                                |
+| Two players in the wrong place               | Competitions, the competition, **Change who meets in the knockout**. Until the first knockout match starts, also for places from groups |
+| A wrong player, time or place in the bracket | Competitions, the competition, choose the match in the **bracket**. See below                                                           |
+| A misspelt name                              | Participants, the person, change the name. It changes everywhere                                                                        |
+| Someone in the wrong group                   | Competitions, the competition, **Groups**. Only before the first score                                                                  |
+| A tie put in the wrong order                 | Results, **Settled ties**, change the order                                                                                             |
+| Wrong draw                                   | Competition settings, **Clear the draw**. You type the name of the competition to confirm                                               |
+
+### Players and groups after the draw
+
+The page of the competition has **Add players** and a bin beside every name, in every sport and format, also during play. Newcomers get their matches and times at once, and later matches that are still open move back behind them. Everyone else keeps their group, their opponents and their scores. If a score would be lost, you are asked first.
+
+- **Groups**: choose the group, or take the smallest. **+** adds a group and the bin beside its name deletes one, until the first score is entered. The players of a deleted group move to the others.
+- **Knockout**: a newcomer takes a free place. Before the first score, a full bracket grows. After it, only free places are left. Whoever has played stays: give a walkover instead of removing them.
+- **Swiss**: a newcomer meets the player without a game, or starts in the next round.
+- **Need for Speed and darts**: a newcomer joins round 1. If round 2 has begun, its results are cleared, after a question.
+
+### Editing the bracket
+
+Every match of the bracket on the page of the competition has **Edit**. It changes the players, the time and the place, before and after the match.
+
+- **By the results** is the normal choice: the player comes from the draw, the groups or an earlier match. Choose a name to put someone else there. A hand beside the name shows which places were set by hand.
+- Someone who already plays in this round swaps places. Someone who still has a match in another round cannot be chosen: change that match first. Only players of this competition can be chosen.
+- With **Keep the score**, the score stays and belongs to the player you chose. Without it, the match is played again.
+- Later matches follow by themselves. If scores there would be lost, you are asked first.
+- When a corrected result gives the same player, the place follows the results again.
 
 A correction that changes who plays in a later match clears the score of that match. You see which ones before you confirm.
 

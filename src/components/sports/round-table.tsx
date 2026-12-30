@@ -41,7 +41,7 @@ export function RoundTable({
       data-sport={sport}
       className={cn(
         "overflow-hidden rounded-lg border border-border bg-card",
-        columns > 1 && "grid auto-cols-fr grid-flow-col",
+        columns > 1 && "grid auto-cols-fr grid-flow-col phone:block",
       )}
       style={
         columns > 1
@@ -78,11 +78,17 @@ export function RoundTable({
                 {done ? row.rank : ""}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">
+                <span
+                  data-fit
+                  className="block truncate font-medium tv:text-lg tv:leading-tight phone:whitespace-normal"
+                >
                   {names.get(row.entryId)}
                 </span>
                 {done && row.detail && (
-                  <span className="block text-sm text-muted-foreground first-letter:uppercase">
+                  <span
+                    data-fit
+                    className="block text-sm text-muted-foreground first-letter:uppercase"
+                  >
                     {row.detail}
                   </span>
                 )}

@@ -46,10 +46,10 @@ export default async function MatchesPage({
   const all = chosen
     .flatMap((item) => item.matches)
     .filter((match) => !isBye(match));
-  const rounds = [...new Set(all.map((match) => match.label))];
+  const rounds = [...new Set(all.map((match) => match.roundName))];
   const found = all.filter(
     (match) =>
-      (!round || match.label === round) &&
+      (!round || match.roundName === round) &&
       (!q ||
         [
           match.competition,

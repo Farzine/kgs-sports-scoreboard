@@ -59,7 +59,12 @@ function MatchList({
   return (
     <section>
       {title && <h2 className="mb-3 sporty text-2xl text-sport">{title}</h2>}
-      <ol className={cn("grid gap-3", wide && "grid-cols-3")}>
+      <ol
+        className={cn(
+          "grid gap-3 portrait:grid-cols-1",
+          wide && "grid-cols-3 phone:grid-cols-1",
+        )}
+      >
         {matches.map((match) => (
           <li key={match.id} className="grid">
             <MatchCard match={match} timezone={timezone} context="round" />
@@ -85,7 +90,12 @@ function LiveScene({
         <Scoreboard match={star!} timezone={timezone} />
       )}
       {cards.length > 0 && (
-        <div className={cn("grid gap-4", cards.length > 1 && "grid-cols-2")}>
+        <div
+          className={cn(
+            "grid gap-4",
+            cards.length > 1 && "grid-cols-2 phone:grid-cols-1",
+          )}
+        >
           {cards.map((match) => (
             <MatchCard
               key={match.id}
@@ -115,7 +125,12 @@ function tableScenes(competition: CompetitionView, timezone: string) {
           <RoundTables
             competition={competition}
             tables={tables}
-            className={tables.length > 4 ? "grid-cols-3" : "grid-cols-2"}
+            className={cn(
+              tables.length > 4
+                ? "grid-cols-3 portrait:grid-cols-2"
+                : "grid-cols-2",
+              "phone:grid-cols-1",
+            )}
           />
         ),
       });
@@ -154,7 +169,9 @@ function tableScenes(competition: CompetitionView, timezone: string) {
           <div
             className={cn(
               "mx-auto grid w-full items-start gap-[1.6vw]",
-              tables.length > 1 ? "grid-cols-2" : "max-w-4xl",
+              tables.length > 1
+                ? "grid-cols-2 portrait:grid-cols-1 phone:grid-cols-1"
+                : "max-w-4xl",
             )}
           >
             {tables.map((table) => (
@@ -173,16 +190,21 @@ function tableScenes(competition: CompetitionView, timezone: string) {
     for (const only of ["upper", "lower"] as const)
       scenes.push({
         key: `bracket:${id}:${only}`,
-        title: `${name}: ${only === "upper" ? "upper bracket" : "lower bracket and final"}`,
+        title: `${name}: ${only === "upper" ? "upper bracket" : `${sport === "chess" ? "losers" : "lower"} bracket and final`}`,
         content: (
-          <Bracket competition={competition} timezone={timezone} only={only} />
+          <Bracket
+            competition={competition}
+            timezone={timezone}
+            only={only}
+            tv
+          />
         ),
       });
   else
     scenes.push({
       key: `bracket:${id}`,
       title: `${name}: bracket`,
-      content: <Bracket competition={competition} timezone={timezone} />,
+      content: <Bracket competition={competition} timezone={timezone} tv />,
     });
   return scenes;
 }
@@ -227,8 +249,10 @@ function sportScenes(sport: Sport, { event, competitions }: Snapshot): Scene[] {
       content: (
         <div
           className={cn(
-            "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-[2vw]",
-            list.length > 0 && lists.length > 0 && "grid-cols-[2fr_1fr]",
+            "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-[2vw] phone:block phone:flex-none phone:space-y-6",
+            list.length > 0 &&
+              lists.length > 0 &&
+              "grid-cols-[1.7fr_1fr] portrait:grid-cols-1 portrait:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]",
           )}
         >
           {list.length > 0 && (
@@ -238,7 +262,14 @@ function sportScenes(sport: Sport, { event, competitions }: Snapshot): Scene[] {
           )}
           {lists.length > 0 && (
             <Fit>
-              <div className="grid gap-6">
+              <div
+                className={cn(
+                  "grid gap-6",
+                  lists.length > 1 &&
+                    list.length > 0 &&
+                    "portrait:grid-cols-2 phone:grid-cols-1",
+                )}
+              >
                 {lists.map((item) => (
                   <MatchList
                     key={item.title}
@@ -269,8 +300,8 @@ function sportScenes(sport: Sport, { event, competitions }: Snapshot): Scene[] {
         key: `winner:${item.id}`,
         title: `${item.name}: champion`,
         content: (
-          <div className="grid min-h-0 flex-1 grid-cols-[1fr_1.7fr] grid-rows-[minmax(0,1fr)] gap-[2vw]">
-            <SportObject sport={sport} />
+          <div className="grid min-h-0 flex-1 grid-cols-[1fr_1.7fr] grid-rows-[minmax(0,1fr)] gap-[2vw] portrait:grid-cols-1 portrait:grid-rows-[1fr_1.4fr] phone:block phone:flex-none">
+            <SportObject sport={sport} className="phone:hidden" />
             <Fit>
               <Podium competition={item} />
             </Fit>
@@ -330,7 +361,7 @@ export default async function DisplayPage({
         <div
           data-tv
           data-page-sport={only}
-          className="grid h-dvh grid-cols-[3fr_2fr] items-center gap-8 px-[5vw] patterned"
+          className="grid h-dvh grid-cols-[3fr_2fr] items-center gap-8 px-[5vw] patterned portrait:grid-cols-1"
         >
           <div>
             <Brand />
@@ -346,9 +377,12 @@ export default async function DisplayPage({
             </p>
           </div>
           {only ? (
-            <SportObject sport={only} className="h-[70vh] w-full" />
+            <SportObject
+              sport={only}
+              className="h-[70vh] w-full portrait:h-[40vh]"
+            />
           ) : (
-            <Kite className="h-[70vh] w-full" />
+            <Kite className="h-[70vh] w-full portrait:h-[40vh]" />
           )}
         </div>
       )}

@@ -27,7 +27,37 @@ function doubleLabel(match: MatchData, knockoutRounds: number) {
     : `Lower round ${number}`;
 }
 
-export function matchLabel(match: MatchData, knockoutRounds: number): string {
+/** "Round 2" or "Losers Round 1", where the matches have numbers. */
+function numberedRound(match: MatchData) {
+  const { part, number } = bracketPart(match)!;
+  if (part === "final") return number === 1 ? "Final" : "Final, match 2";
+  return part === "upper" ? `Round ${number}` : `Losers Round ${number}`;
+}
+
+/** The round of a match, without its number. */
+export function roundName(
+  match: MatchData,
+  knockoutRounds: number,
+  numbers: Map<string, number>,
+) {
+  return numbers.size && bracketPart(match)
+    ? numberedRound(match)
+    : matchLabel(match, knockoutRounds);
+}
+
+export function matchLabel(
+  match: MatchData,
+  knockoutRounds: number,
+  /** From matchNumbers(). */
+  numbers?: Map<string, number>,
+): string {
+  if (numbers?.size && bracketPart(match)) {
+    const name = numberedRound(match);
+    const number = numbers.get(match.key);
+    return number && !name.startsWith("Final")
+      ? `${name}, match ${number}`
+      : name;
+  }
   switch (match.stage) {
     case "group":
       return match.group
@@ -60,6 +90,29 @@ export function roundLabel(
     ? `Group ${match.group}, ${round.toLowerCase()}`
     : "Final";
   return runs > 1 ? `${name}, run ${/\d+$/.exec(match.key)![0]}` : name;
+}
+
+/** The same as sourceLabel(), where the matches have numbers. */
+export function numberedSource(
+  source: Source,
+  matches: MatchData[],
+  numbers: Map<string, number>,
+): string {
+  if (source.type === "group") {
+    const ordinal = ["1st", "2nd", "3rd"][source.place - 1];
+    return `${ordinal ?? `${source.place}th`} in Group ${source.group}`;
+  }
+  if ("matchKey" in source) {
+    const number = numbers.get(source.matchKey);
+    if (number)
+      return `${source.type === "winner" ? "Winner" : "Loser"} of ${number}`;
+    // Whoever has a bye is named here, because the bye itself is not shown.
+    const own = matches
+      .find((match) => match.key === source.matchKey)
+      ?.sides.find((side) => side.source.type !== "bye");
+    if (own) return numberedSource(own.source, matches, numbers);
+  }
+  return sourceLabel(source, () => "earlier match");
 }
 
 /** Shown while nobody is known for a place yet. */

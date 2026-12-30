@@ -1,3 +1,4 @@
+import { matchNumbers } from "@/tournament/numbers";
 import { describe, expect, it } from "vitest";
 import {
   addEntries,
@@ -8,6 +9,7 @@ import {
   decideTie,
   fillSchedule,
   makeDraw,
+  removeEntry,
   updateCompetition,
 } from "@/server/competitions";
 import {
@@ -19,6 +21,7 @@ import {
   restoreMatch,
   saveEntry,
   saveScore,
+  editMatch,
   scheduleMatch,
   startMatch,
   swapPlayers,
@@ -440,6 +443,26 @@ describe("Double elimination", () => {
     expect(placements.map((row) => seeds.get(row.entryId))).toEqual([1, 2, 3]);
   });
 
+  it("plans chess in the order of the match numbers", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "chess", "groups_knockout", 12, {
+      ...structure,
+      groupCount: 6,
+      autoGroups: false,
+    });
+    const matches = await cup.all();
+    const numbers = matchNumbers("chess", matches);
+    expect(numbers.size).toBe(22);
+    const times = matches
+      .filter((match) => numbers.has(match.key))
+      .sort((x, y) => numbers.get(x.key)! - numbers.get(y.key)!)
+      .map((match) => +match.scheduledAt!);
+    expect(times.every(Boolean)).toBe(true);
+    expect(times).toEqual(times.toSorted((x, y) => x - y));
+    // 13 and 14 are over when 15 starts.
+    expect(times[14]).toBeGreaterThan(times[13]!);
+  });
+
   it("is refused for sports without it", async () => {
     const eventId = await newEvent();
     for (const sport of ["nfs", "darts"] as const)
@@ -759,6 +782,216 @@ describe("Ranked rounds", () => {
   });
 });
 
+describe("Entries and groups after the draw", () => {
+  const entriesOf = async (id: string) =>
+    Entries.find({ competitionId: toId(id) })
+      .sort({ seed: 1 })
+      .lean();
+  const join = async (cup: TestCompetition, eventId: string, more = {}) =>
+    addEntries(admin, {
+      competitionId: cup.id,
+      participantIds: await newPeople(eventId, 1),
+      ...more,
+    });
+
+  it("keeps the groups when others come in before the draw", async () => {
+    const eventId = await newEvent();
+    const { id } = await createCompetition(
+      admin,
+      competitionInput(eventId, "fifa", "groups_knockout", {
+        autoGroups: true,
+      }),
+    );
+    const add = async (count: number) =>
+      addEntries(admin, {
+        competitionId: id,
+        participantIds: await newPeople(eventId, count),
+      });
+    await add(12);
+    const count = async () =>
+      (await Competitions.findById(id).lean())!.structure.groupCount;
+    expect(await count()).toBe(4);
+    await add(12);
+    const entries = await entriesOf(id);
+    expect((await Competitions.findById(id).lean())!.structure.groupCount).toBe(
+      4,
+    );
+    for (const [index, letter] of [..."ABCDDCBAABCD"].entries())
+      expect(entries[index]!.group).toBe(letter);
+    expect(entries.filter((entry) => entry.group === "A")).toHaveLength(6);
+  });
+
+  it("adds and removes a player while groups are played", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "fifa", "groups_knockout", 8, {
+      groupCount: 2,
+    });
+    await cup.finalize("GA-R1-M1", goals(2, 1));
+    const played = await cup.match("GA-R1-M1");
+    const times = new Map(
+      (await cup.all()).map((match) => [match.key, +match.scheduledAt!]),
+    );
+    await join(cup, eventId, { group: 0 });
+    expect(await cup.match("GA-R1-M1")).toEqual(played);
+    const all = await cup.all();
+    expect(all.filter((match) => match.group === "A")).toHaveLength(10);
+    expect(all.filter((match) => match.group === "B")).toHaveLength(6);
+    const inGroups = all.filter((match) => match.stage === "group");
+    for (const match of inGroups)
+      if (times.has(match.key))
+        expect(+match.scheduledAt!).toBe(times.get(match.key));
+    // The knockout moves back behind the new matches.
+    const first = Math.min(
+      ...all
+        .filter((match) => match.stage === "knockout")
+        .map((match) => +match.scheduledAt!),
+    );
+    for (const match of inGroups)
+      expect(+match.scheduledAt!).toBeLessThan(first);
+
+    // Whoever has a score is only removed after a question.
+    const target = {
+      competitionId: cup.id,
+      entryId: played.sides[0]!.entryId!,
+    };
+    await expect(removeEntry(admin, target)).rejects.toMatchObject({
+      code: "confirm",
+      details: [expect.stringContaining("Group A")],
+    });
+    expect(await entriesOf(cup.id)).toHaveLength(9);
+    await removeEntry(admin, { ...target, confirmed: true });
+    expect(await entriesOf(cup.id)).toHaveLength(8);
+    expect(
+      (await cup.all()).filter((match) => match.group === "A"),
+    ).toHaveLength(6);
+    expect(
+      await Audits.countDocuments({
+        competitionId: toId(cup.id),
+        action: "match.cleared",
+      }),
+    ).toBe(1);
+  });
+
+  it("plans the new matches of a knockout and keeps at least two players", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "table-tennis", "knockout", 2);
+    await join(cup, eventId);
+    const real = (await cup.all()).filter(
+      (match) => !match.sides.some((side) => side.source.type === "bye"),
+    );
+    expect(real.every((match) => match.scheduledAt)).toBe(true);
+    const [first, second] = await entriesOf(cup.id);
+    const leave = (entry: typeof first) =>
+      removeEntry(admin, {
+        competitionId: cup.id,
+        entryId: String(entry!._id),
+      });
+    await leave(first);
+    await expect(leave(second)).rejects.toThrow(/At least two entries/);
+    expect(await cup.all()).toHaveLength(1);
+  });
+
+  it("lists every score that is cleared, also in the knockout", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "fifa", "groups_knockout", 6, {
+      groupCount: 2,
+    });
+    for (const match of await cup.all())
+      if (match.stage === "group") {
+        // The better seed wins, so that nobody is level.
+        const [a, b] = await cup.sides(match.key);
+        await cup.finalize(match.key, a! < b! ? goals(1, 0) : goals(0, 1));
+      }
+    await cup.finalize("KO-R1-M1", goals(1, 0));
+    const winner = (await cup.match("KO-R1-M1")).sides[0]!.entryId!;
+    const target = { competitionId: cup.id, entryId: winner };
+    const problem = await removeEntry(admin, target).catch((error) => error);
+    expect(problem.code).toBe("confirm");
+    expect(problem.details.join()).toMatch(/Group A.*Semi-final/);
+    await removeEntry(admin, { ...target, confirmed: true });
+    const semi = await cup.match("KO-R1-M1");
+    expect(semi.status).toBe("scheduled");
+    expect(semi.sides[0]!.entryId).not.toBe(winner);
+  });
+
+  it("removes a player who was put into the bracket by hand", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "table-tennis", "knockout", 4);
+    const ids = (await entriesOf(cup.id)).map((entry) => String(entry._id));
+    const match = await cup.match("KO-R1-M1");
+    await editMatch(admin, {
+      matchId: match.id,
+      version: match.version,
+      players: [null, ids[2]!],
+      keepScore: false,
+      confirmed: false,
+      scheduledAt: "",
+      venue: "",
+    });
+    expect(await cup.sides("KO-R1-M1")).toEqual([1, 3]);
+    await removeEntry(admin, { competitionId: cup.id, entryId: ids[2]! });
+    const placed = (await cup.all())
+      .filter((row) => row.round === 1)
+      .flatMap((row) => row.sides.flatMap((side) => side.entryId ?? []));
+    expect(placed.toSorted()).toEqual([ids[0]!, ids[1]!, ids[3]!].toSorted());
+  });
+
+  it("plays a late first-round match before the second round", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "fifa", "knockout", 7);
+    await cup.finalize("KO-R1-M2", goals(1, 0));
+    await join(cup, eventId);
+    const time = async (key: string) => +(await cup.match(key)).scheduledAt!;
+    const late = await time("KO-R1-M1");
+    expect(late).toBeGreaterThan(await time("KO-R1-M4"));
+    for (const key of ["KO-R2-M1", "KO-R2-M2", "KO-R3-M1"])
+      expect(await time(key)).toBeGreaterThan(late);
+  });
+
+  it("refuses to make a group too small, and others to change anything", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "fifa", "groups_knockout", 4, {
+      groupCount: 2,
+    });
+    const entryId = String((await entriesOf(cup.id))[0]!._id);
+    const target = { competitionId: cup.id, entryId };
+    await expect(removeEntry(admin, target)).rejects.toThrow(/at least two/);
+    await expect(
+      removeEntry({ ...admin, role: "scorekeeper" }, target),
+    ).rejects.toThrow();
+    expect(await entriesOf(cup.id)).toHaveLength(4);
+    expect(await cup.all()).toHaveLength(6);
+  });
+
+  it("deletes a group of a drawn race and plans the later rounds for less", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "nfs", "rounds", 9, {
+      cut: { mode: "groups", groups: [6, 4, 2], size: 4, through: 2 },
+      cutTies: "decider",
+    }).catch((error) => error);
+    // Six groups of nine players are too many for the draw.
+    expect(cup).toBeInstanceOf(Error);
+    const race = await newCompetition(eventId, "nfs", "rounds", 12, {
+      cut: { mode: "groups", groups: [6, 4, 2], size: 4, through: 2 },
+      cutTies: "decider",
+    });
+    const ids = (await entriesOf(race.id)).map((entry) => String(entry._id));
+    await arrangeGroups(admin, {
+      competitionId: race.id,
+      groups: [0, 1, 2, 3, 4].map((group) =>
+        ids.filter((_, index) => index % 5 === group),
+      ),
+    });
+    expect((await race.all()).map((match) => match.group)).toEqual([
+      ..."ABCDE",
+    ]);
+    const { structure } = (await Competitions.findById(race.id).lean())!;
+    expect(structure.cut).toMatchObject({ groups: [5, 3, 2] });
+    await join(race, eventId);
+    expect((await race.all()).flatMap((match) => match.field)).toHaveLength(13);
+  });
+});
+
 describe("Groups and a final", () => {
   const structure = {
     cut: {
@@ -957,6 +1190,155 @@ describe("Groups and a final", () => {
     }
     const next = (await cup.all()).filter((match) => match.round === 2);
     expect(next.map((match) => match.field.length)).toEqual([3, 3]);
+  });
+});
+
+describe("Editing the bracket", () => {
+  const four = async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "fifa", "knockout", 4);
+    const ids = new Map(
+      (await Entries.find({ competitionId: toId(cup.id) }).lean()).map(
+        (entry) => [entry.seed, String(entry._id)],
+      ),
+    );
+    const edit = async (
+      key: string,
+      players: [number | null, number | null],
+      more: { keepScore?: boolean; confirmed?: boolean } = {},
+    ) =>
+      editMatch(admin, {
+        ...target(await cup.match(key)),
+        players: players.map((seed) => seed && ids.get(seed)!) as [
+          string | null,
+          string | null,
+        ],
+        keepScore: false,
+        confirmed: false,
+        scheduledAt: "2026-12-30T15:30",
+        venue: "Console 9",
+        ...more,
+      });
+    return { cup, ids, edit };
+  };
+
+  it("changes players, time and place, and swaps within the round", async () => {
+    const { cup, edit } = await four();
+    expect(await cup.sides("KO-R1-M1")).toEqual([1, 4]);
+    expect(await cup.sides("KO-R1-M2")).toEqual([2, 3]);
+    await edit("KO-R1-M1", [null, 3]);
+    expect(await cup.sides("KO-R1-M1")).toEqual([1, 3]);
+    expect(await cup.sides("KO-R1-M2")).toEqual([2, 4]);
+    const match = await cup.match("KO-R1-M1");
+    expect(match.venue).toBe("Console 9");
+    expect(match.scheduledAt).toEqual(new Date("2026-12-30T09:30:00Z"));
+    // Back to the draw, for both.
+    await edit("KO-R1-M1", [null, 4]);
+    expect(await cup.sides("KO-R1-M2")).toEqual([2, 3]);
+    expect((await cup.match("KO-R1-M1")).sides[1]).not.toHaveProperty("fixed");
+
+    // Following the results again in one match does the same in the other.
+    await edit("KO-R1-M1", [null, 3]);
+    await edit("KO-R1-M1", [null, null]);
+    expect(await cup.sides("KO-R1-M1")).toEqual([1, 4]);
+    expect(await cup.sides("KO-R1-M2")).toEqual([2, 3]);
+
+    await edit("KO-R1-M1", [4, null]);
+    expect(await cup.sides("KO-R1-M1")).toEqual([4, 1]);
+  });
+
+  it("keeps a chosen player until the results agree", async () => {
+    const { cup, edit } = await four();
+    await cup.finalize("KO-R1-M1", goals(1, 0));
+    await cup.finalize("KO-R1-M2", goals(1, 0));
+    expect(await cup.sides("KO-R2-M1")).toEqual([1, 2]);
+    await edit("KO-R2-M1", [4, null]);
+    // Another save does not undo it.
+    await scheduleMatch(admin, {
+      matchId: (await cup.match("KO-R2-M1")).id,
+      scheduledAt: "",
+      venue: "",
+    });
+    expect(await cup.sides("KO-R2-M1")).toEqual([4, 2]);
+    await cup.correct("KO-R1-M1", goals(0, 1));
+    expect((await cup.match("KO-R2-M1")).sides[0]).not.toHaveProperty("fixed");
+    await cup.correct("KO-R1-M1", goals(1, 0));
+    expect(await cup.sides("KO-R2-M1")).toEqual([1, 2]);
+    // By hand and by the results the same player: the results count.
+    await edit("KO-R2-M1", [4, null]);
+    await edit("KO-R2-M1", [null, null]);
+    expect(await cup.sides("KO-R2-M1")).toEqual([1, 2]);
+  });
+
+  it("keeps or clears the score, and asks before it clears", async () => {
+    const { cup, edit } = await four();
+    await cup.finalize("KO-R1-M1", goals(2, 0));
+    await expect(edit("KO-R1-M1", [4, null])).rejects.toMatchObject({
+      code: "confirm",
+    });
+    await edit("KO-R1-M1", [4, null], { keepScore: true });
+    // The same score, so the other one is through.
+    expect(await cup.sides("KO-R1-M1")).toEqual([4, 1]);
+    expect((await cup.match("KO-R1-M1")).status).toBe("completed");
+    expect(await cup.sides("KO-R2-M1")).toEqual([4, null]);
+    await edit("KO-R1-M1", [null, null], { confirmed: true });
+    expect((await cup.match("KO-R1-M1")).score).toBeNull();
+    expect(await cup.sides("KO-R2-M1")).toEqual([null, null]);
+  });
+
+  it("swaps with someone who has a bye in the same round", async () => {
+    const eventId = await newEvent();
+    const cup = await newCompetition(eventId, "chess", "knockout", 3, {
+      elimination: "double",
+    });
+    expect(await cup.sides("KO-U1-M1")).toEqual([1, null]);
+    const first = String(
+      (await Entries.findOne({ competitionId: toId(cup.id), seed: 1 }).lean())!
+        ._id,
+    );
+    await editMatch(admin, {
+      ...target(await cup.match("KO-U1-M2")),
+      players: [first, null],
+      keepScore: false,
+      scheduledAt: "",
+      venue: "",
+    });
+    expect(await cup.sides("KO-U1-M2")).toEqual([1, 3]);
+    expect(await cup.sides("KO-U1-M1")).toEqual([2, null]);
+    // The bye is through to the next round, and nobody plays twice.
+    expect(await cup.sides("KO-U2-M1")).toEqual([2, null]);
+  });
+
+  it("refuses what cannot be", async () => {
+    const { cup, edit } = await four();
+    const match = await cup.match("KO-R1-M1");
+    const other = await four();
+    const input = {
+      ...target(match),
+      players: [other.ids.get(1)!, null] as [string, null],
+      keepScore: false,
+      confirmed: false,
+      scheduledAt: "",
+      venue: "",
+    };
+    await expect(editMatch(admin, input)).rejects.toThrow(
+      /from this competition/,
+    );
+    await expect(
+      editMatch(admin, { ...input, version: match.version + 1 }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(
+      editMatch(await makeUser({ role: "scorekeeper" }), {
+        ...input,
+        players: [null, null],
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(edit("KO-R1-M1", [3, 3])).rejects.toThrow(/two different/);
+    // 3 still has a semi-final to play.
+    await expect(edit("KO-R2-M1", [3, null])).rejects.toMatchObject({
+      code: "conflict",
+      details: [expect.stringContaining("Semi-final")],
+    });
   });
 });
 

@@ -125,7 +125,7 @@ export function ManualDraw({
               )}${missing.length > 4 ? ` and ${missing.length - 4} more` : ""}.`
           : empty >= 0
             ? `Match ${empty + 1} has no players. Move someone there.`
-            : "Everyone has a place. Entries are fixed after the draw."}
+            : "Everyone has a place. You can still add or remove players after the draw."}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <Button

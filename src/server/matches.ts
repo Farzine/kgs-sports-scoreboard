@@ -47,6 +47,12 @@ export const scheduleSchema = z.object({
   scheduledAt: z.string().max(16),
   venue: z.string().trim().max(60),
 });
+export const editMatchSchema = matchTarget.extend(scheduleSchema.shape).extend({
+  /** Null follows the results. */
+  players: z.tuple([idSchema.nullable(), idSchema.nullable()]),
+  /** The score was right, but the wrong player was shown. */
+  keepScore: z.boolean().default(false),
+});
 export const swapSchema = matchTarget.extend({
   side: sideSchema,
   /** The place in the first knockout round to swap with. */
@@ -482,6 +488,19 @@ export async function restoreMatch(
   );
 }
 
+/** Reads a time as people in the event say it. Empty is no time. */
+async function eventTime(work: Work, text: string) {
+  if (!text) return null;
+  const event = await Events.findById(work.competition.eventId, null, {
+    session: work.session,
+  })
+    .select("timezone")
+    .lean();
+  const at = fromLocalInput(text, event!.timezone);
+  if (!at) throw new AppError("invalid", "Enter a valid date and time.");
+  return at;
+}
+
 export async function scheduleMatch(
   user: CurrentUser,
   input: z.infer<typeof scheduleSchema>,
@@ -489,16 +508,7 @@ export async function scheduleMatch(
   const target = await competitionOf(input.matchId);
   return mutateCompetition(user, target, "manage", async (work) => {
     const match = work.find(input.matchId);
-    let at: Date | null = null;
-    if (input.scheduledAt) {
-      const event = await Events.findById(work.competition.eventId, null, {
-        session: work.session,
-      })
-        .select("timezone")
-        .lean();
-      at = fromLocalInput(input.scheduledAt, event!.timezone);
-      if (!at) throw new AppError("invalid", "Enter a valid date and time.");
-    }
+    const at = await eventTime(work, input.scheduledAt);
     const before = { scheduledAt: match.scheduledAt, venue: match.venue };
     match.scheduledAt = at;
     match.venue = input.venue;
@@ -511,6 +521,134 @@ export async function scheduleMatch(
     });
     return {};
   });
+}
+
+/**
+ * Changes the players, the time and the place of a match in the bracket. A
+ * chosen player is kept beside the source, so reconcile() still works out all
+ * places. Someone from another match of the same round swaps places.
+ */
+export async function editMatch(
+  user: CurrentUser,
+  input: z.infer<typeof editMatchSchema>,
+) {
+  const target = await competitionOf(input.matchId);
+  return mutateCompetition(
+    user,
+    target,
+    "manage",
+    async (work) => {
+      const match = load(work, input);
+      if (match.stage !== "knockout")
+        throw new AppError(
+          "invalid",
+          "Only matches of the bracket can be edited here.",
+        );
+      const before = {
+        ...matchData(structuredClone(match)),
+        scheduledAt: match.scheduledAt,
+        venue: match.venue,
+      };
+      match.scheduledAt = await eventTime(work, input.scheduledAt);
+      match.venue = input.venue;
+
+      const [first, second] = input.players;
+      if (first && first === second)
+        throw new AppError("invalid", "Choose two different players.");
+      const wanted = input.players.map((entryId, index) => ({
+        entryId,
+        side: match.sides[index]!,
+      }));
+      const moves = wanted.filter(
+        ({ entryId, side }) => entryId !== (side.fixed ?? null),
+      );
+      for (const { entryId, side } of moves)
+        putInPlace(work, match, side, entryId, input.keepScore);
+
+      work.audit({
+        action: moves.length ? "match.players" : "match.scheduled",
+        summary: work.describe({
+          ...match,
+          sides: match.sides.map((side) => ({
+            ...side,
+            entryId: side.fixed ?? side.entryId,
+          })),
+        }),
+        matchId: match.id,
+        before,
+        after: {
+          ...matchData(match),
+          scheduledAt: match.scheduledAt,
+          venue: match.venue,
+        },
+      });
+      return {};
+    },
+    input,
+  );
+}
+
+function putInPlace(
+  work: Work,
+  match: MatchRow,
+  side: MatchRow["sides"][number],
+  entryId: string | null,
+  keepScore: boolean,
+) {
+  if (match.key === "KO-F2")
+    throw new AppError(
+      "invalid",
+      "The second match has the players of the first. Change them there.",
+    );
+  if (side.source.type === "bye")
+    throw new AppError("invalid", "Nobody can be put in the place of a bye.");
+  if (!entryId) {
+    delete side.fixed;
+    return;
+  }
+  if (!work.entries.some((entry) => String(entry._id) === entryId))
+    throw new AppError("missing", "Choose a player from this competition.");
+  const replaced = side.fixed ?? side.entryId;
+  const other = work.matches
+    .filter((row) => row.stage === "knockout" && row.round === match.round)
+    .flatMap((row) => row.sides.map((place) => ({ row, place })))
+    .find(
+      ({ place }) =>
+        place !== side && (place.fixed ?? place.entryId) === entryId,
+    );
+  // Later places follow from this round, so whoever swaps takes them along.
+  // Anyone else, or whoever was put there by hand, would play twice.
+  const busy = work.matches.find(
+    (row) =>
+      row.stage === "knockout" &&
+      row.status !== "completed" &&
+      row.round !== match.round &&
+      row.sides.some(
+        (place) => (place.fixed ?? (other ? null : place.entryId)) === entryId,
+      ),
+  );
+  if (busy)
+    throw new AppError(
+      "conflict",
+      `${work.nameOf(entryId)} still has to play another match. Change the players there first.`,
+      [`${work.describe(busy)}.`],
+    );
+  if (other?.row === match && !replaced)
+    throw new AppError("invalid", "Choose two different players.");
+  if (other && !replaced)
+    throw new AppError(
+      "conflict",
+      `${work.nameOf(entryId)} is in another match of this round. Put someone else there first.`,
+      [work.describe(other.row)],
+    );
+  side.fixed = entryId;
+  // With the entry in place already, reconcile() sees no move and no reason to
+  // clear the score.
+  if (keepScore) side.entryId = entryId;
+  if (other && replaced) {
+    other.place.fixed = replaced;
+    if (keepScore && other.row === match) other.place.entryId = replaced;
+  }
 }
 
 /** Swaps two places in the first knockout round before the knockout starts. */
@@ -543,8 +681,11 @@ export async function swapPlayers(
         "invalid",
         "Players cannot be swapped once a knockout match has started.",
       );
-    [mine.source, theirs.source] = [theirs.source, mine.source];
-    [mine.entryId, theirs.entryId] = [theirs.entryId, mine.entryId];
+    const kept = { ...mine };
+    delete mine.fixed;
+    Object.assign(mine, theirs);
+    delete theirs.fixed;
+    Object.assign(theirs, kept);
     for (const row of [match, other]) {
       row.result = null;
       row.status = "scheduled";

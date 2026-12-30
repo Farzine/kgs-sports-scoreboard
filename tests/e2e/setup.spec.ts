@@ -200,6 +200,135 @@ test("creates a competition, draws it, schedules it and publishes it", async ({
   await expect(page.getByText("Lunch cup").first()).toBeVisible();
 });
 
+test("shows the chess bracket with numbers and rounds from left to right", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "Chess", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Six groups");
+  await page.getByLabel("Choose the number of groups").uncheck();
+  await page.getByLabel("Groups", { exact: true }).fill("6");
+  await page.getByLabel("Knockout type").selectOption("double");
+  await page.getByRole("button", { name: "Create competition" }).click();
+  const boxes = page.getByRole("checkbox");
+  await expect(boxes.nth(11)).toBeVisible();
+  for (let index = 0; index < 12; index++) await boxes.nth(index).check();
+  await page.getByRole("button", { name: "Add 12 players" }).click();
+  const last = page.getByRole("region", { name: "Group F", exact: true });
+  await expect(last.getByRole("listitem")).toHaveCount(2);
+  await confirm(
+    page,
+    page.getByRole("button", { name: "Draw with these groups" }),
+    "Make the draw",
+  );
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(
+    page.getByRole("button", { name: "Hide from public" }),
+  ).toBeVisible();
+  await page.goto("/sports/chess?competition=six-groups&view=bracket");
+  const upper = page.getByRole("region", { name: "Upper bracket" });
+  const lower = page.getByRole("region", { name: "Losers bracket and final" });
+  // No bye fills the first round.
+  await expect(upper.getByRole("link")).toHaveCount(11);
+  await expect(upper.getByRole("heading", { level: 3 })).toHaveText([
+    "Round 1",
+    "Round 2",
+    "Round 3",
+    "Round 4",
+  ]);
+  await expect(upper.getByRole("listitem").nth(5)).toContainText(
+    /6.*1st in Group C.*Winner of 2/,
+  );
+  await expect(lower.getByRole("listitem").first()).toContainText(
+    /12.*Loser of 8.*Loser of 1/,
+  );
+  for (const width of [320, 390, 834, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: `test-results/visual/six-groups-${width}.png`,
+      fullPage: true,
+    });
+  }
+
+  // With two players in match 1, the television shows the bracket.
+  await page.goBack();
+  await page
+    .getByRole("button", { name: /^Edit Round 1, match 1:/ })
+    .filter({ visible: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("First player").selectOption({ index: 1 });
+  await dialog.getByLabel("Second player").selectOption({ index: 2 });
+  await dialog.getByRole("button", { name: "Save match" }).click();
+  await expect(dialog).toBeHidden();
+  for (const [width, height] of [
+    [1920, 1080],
+    [1080, 1920],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/display?sport=chess");
+    const scene = page.locator("section[aria-label]").first();
+    for (const part of ["upper bracket", "losers bracket and final"]) {
+      const name = `Chess: Six groups: ${part}`;
+      for (let step = 0; step < 12; step++) {
+        if ((await scene.getAttribute("aria-label")) === name) break;
+        await page.keyboard.press("Tab");
+        await page.getByLabel("Next scene").click();
+      }
+      await expect(scene).toHaveAttribute("aria-label", name);
+      await page.waitForTimeout(800);
+      await page.screenshot({
+        path: `test-results/visual/six-groups-tv-${part.split(" ")[0]}-${width}.png`,
+      });
+    }
+  }
+});
+
+test("edits a match in the bracket", async ({ page }) => {
+  await signIn(page);
+  await createCompetition(page, {
+    sport: "FIFA",
+    name: "Edited cup",
+    format: "knockout",
+    players: ["Anika Sultana", "Dipto Roy", "Fahim Shahriar", "Joy Barua"],
+  });
+  const box = (names: RegExp) =>
+    page.getByRole("button", { name: names }).filter({ visible: true });
+  await box(/Edit semi-final: Anika Sultana v Joy Barua/i).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Second player").selectOption("Dipto Roy");
+  await expect(
+    dialog.getByText("Swaps places with Joy Barua in semi-final."),
+  ).toBeVisible();
+  await dialog.getByLabel("Time, hour").selectOption("4");
+  await dialog.getByLabel("Place", { exact: true }).fill("Console 7");
+  await page.screenshot({ path: "test-results/visual/edit-match.png" });
+  await dialog.getByRole("button", { name: "Save match" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(box(/semi-final: Anika Sultana v Dipto Roy/i)).toBeVisible();
+  await expect(box(/semi-final: Joy Barua v Fahim Shahriar/i)).toBeVisible();
+  await expect(page.getByLabel("Set by hand").first()).toBeVisible();
+  await page.screenshot({
+    path: "test-results/visual/edit-bracket.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await box(/semi-final: Anika Sultana v Dipto Roy/i).click();
+  await expect(dialog.getByLabel("Place", { exact: true })).toHaveValue(
+    "Console 7",
+  );
+  await page.screenshot({ path: "test-results/visual/edit-match-phone.png" });
+  // The public page has no editor.
+  await page.goto("/sports/fifa?competition=edited-cup&view=bracket");
+  await expect(page.getByRole("button", { name: /^Edit/ })).toHaveCount(0);
+});
+
 test("arranges groups by drag and drop and by keyboard", async ({ page }) => {
   await signIn(page);
   await page.goto("/admin/competitions/new");
@@ -277,7 +406,7 @@ test("arranges groups by drag and drop and by keyboard", async ({ page }) => {
   await page.getByLabel(`Group of ${first}`).selectOption({ label: "A" });
   await expect(names("A").nth(3)).toHaveText(first!);
   await expect(
-    page.getByRole("heading", { name: "Lower bracket and final" }),
+    page.getByRole("heading", { name: "Losers bracket and final" }),
   ).toBeVisible();
 });
 
@@ -317,9 +446,12 @@ test("draws a knockout by hand", async ({ page }) => {
   await make.click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "Bracket" })).toBeVisible();
-  const first = page.getByRole("link").filter({ hasText: "Farhana Mitu" });
   // Matches 3 and 4 get someone first, so the next free player comes here.
-  await expect(first.first()).toContainText("Fahim Shahriar");
+  await expect(
+    page
+      .getByRole("button", { name: /Farhana Mitu v Fahim Shahriar/ })
+      .filter({ visible: true }),
+  ).toBeVisible();
 });
 
 test("adds a player to one group of a groups and knockout", async ({
@@ -432,6 +564,91 @@ test("fills the groups of a race by hand and swaps between full ones", async ({
   await expect(names("B").nth(1)).toHaveText("Arif Chowdhury");
 });
 
+test("adds and removes players and groups before and after the draw", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/admin/competitions/new");
+  await page.getByRole("button", { name: "FIFA", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Open cup");
+  await page
+    .getByLabel("Format", { exact: true })
+    .selectOption("groups_knockout");
+  await page.getByRole("button", { name: "Create competition" }).click();
+  const boxes = page.getByRole("checkbox");
+  await expect(boxes.nth(8)).toBeVisible();
+  for (let index = 0; index < 8; index++) await boxes.nth(index).check();
+  await page.getByRole("button", { name: "Add 8 players" }).click();
+  const group = (letter: string) =>
+    page.getByRole("region", { name: `Group ${letter}`, exact: true });
+  const names = (letter: string) =>
+    group(letter).locator("[data-entry] > span:nth-child(2)");
+  await expect(names("B")).toHaveCount(4);
+  const [a, b] = [
+    await names("A").allTextContents(),
+    await names("B").allTextContents(),
+  ];
+
+  // More players and more groups leave the others where they are.
+  await boxes.first().check();
+  await page.getByRole("button", { name: "Add 1 player" }).click();
+  await expect(names("A")).toHaveCount(5);
+  await page.getByRole("button", { name: "More groups" }).click();
+  await expect(group("C")).toBeVisible();
+  await expect(names("C")).toHaveCount(0);
+  expect((await names("A").allTextContents()).slice(0, 4)).toEqual(a);
+  expect(await names("B").allTextContents()).toEqual(b);
+
+  // A deleted group gives its players to the others.
+  await page.getByRole("button", { name: "Delete group A" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete group", exact: true })
+    .click();
+  await expect(group("C")).toBeHidden();
+  expect((await names("A").allTextContents()).slice(0, 4)).toEqual(b);
+  await expect(page.locator("[data-entry]")).toHaveCount(9);
+
+  await confirm(
+    page,
+    page.getByRole("button", { name: "Draw with these groups" }),
+    "Make the draw",
+  );
+  await expect(page.getByRole("heading", { name: "Bracket" })).toBeVisible();
+  await page.screenshot({
+    path: "test-results/visual/late-entries.png",
+    fullPage: true,
+  });
+  const before = await names("B").count();
+  await page.getByRole("button", { name: "Add players" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Group", { exact: true }).selectOption("Group B");
+  const box = dialog.getByRole("checkbox").first();
+  await box.check();
+  await page.screenshot({ path: "test-results/visual/late-entries-add.png" });
+  await dialog.getByRole("button", { name: "Add 1 player" }).click();
+  await expect(names("B")).toHaveCount(before + 1);
+  await group("B")
+    .getByRole("button", { name: /^Remove/ })
+    .last()
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(names("B")).toHaveCount(before);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  await page.screenshot({
+    path: "test-results/visual/late-entries-320.png",
+    fullPage: true,
+  });
+});
+
 test("drags a player by touch to a group below the screen", async ({
   page,
 }) => {
@@ -439,13 +656,12 @@ test("drags a player by touch to a group below the screen", async ({
   await page.goto("/admin/competitions/new");
   await page.getByRole("button", { name: "Chess", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Touch cup");
+  // Few and long groups, so that the second one is below the screen.
+  await page.getByLabel("Choose the number of groups").uncheck();
+  await page.getByLabel("Groups", { exact: true }).fill("2");
   await page.getByRole("button", { name: "Create competition" }).click();
   await page.getByRole("button", { name: "Select all" }).click();
   await page.getByRole("button", { name: /^Add \d+ players/ }).click();
-  // Few and long groups, so that the second one is below the screen.
-  const fewer = page.getByRole("button", { name: "Fewer groups" });
-  while (!(await page.getByText("2 groups", { exact: true }).isVisible()))
-    await fewer.click();
   await page.setViewportSize({ width: 390, height: 800 });
   const groupB = page.getByRole("region", { name: "Group B", exact: true });
   const handle = page

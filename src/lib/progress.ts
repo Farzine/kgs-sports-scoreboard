@@ -24,7 +24,9 @@ export function steps(competition: CompetitionView): Step[] {
   if (isDouble(matches))
     for (const [part, name] of Object.entries({
       upper: "Upper bracket",
-      lower: "Lower bracket",
+      lower: matches.some((match) => match.number)
+        ? "Losers bracket"
+        : "Lower bracket",
       final: "Final",
     }))
       add(name, (match) => bracketPart(match)?.part === part);

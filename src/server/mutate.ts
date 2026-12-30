@@ -1,6 +1,7 @@
 import "server-only";
 import type { ClientSession } from "mongoose";
 import { knockoutRounds, matchLabel, roundLabel } from "@/tournament/labels";
+import { matchNumbers } from "@/tournament/numbers";
 import { reconcile, type Tie } from "@/tournament/reconcile";
 import type { CompetitionData, EntryData } from "@/tournament/types";
 import { recordAudit, type AuditInput } from "./audit";
@@ -43,6 +44,8 @@ export interface Work {
   /** Change, add or remove rows. The difference is saved. */
   matches: MatchRow[];
   now: Date;
+  /** Scores this change clears by itself. The organiser is asked first. */
+  lost: string[];
   nameOf(entryId: string | null): string;
   /** "Semi-final: Ann v Bob" for messages and the audit log. */
   describe(match: MatchRow): string;
@@ -169,11 +172,16 @@ export async function mutateCompetition<T>(
         entries,
         matches: structuredClone([...original.values()]),
         now: new Date(),
+        lost: [],
         nameOf: (id) => (id && names.get(id)) || "To be decided",
         describe(match) {
           if (match.stage === "round")
             return roundLabel(match, context.data.structure);
-          const label = matchLabel(match, knockoutRounds(context.matches));
+          const label = matchLabel(
+            match,
+            knockoutRounds(context.matches),
+            matchNumbers(competition.sport, context.matches),
+          );
           return `${label}: ${match.sides.map((side) => context.nameOf(side.entryId)).join(" v ")}`;
         },
         find(matchId) {
@@ -232,11 +240,16 @@ function settle(
     entries.map((entry): EntryData => toEntryData(entry)),
     matches.map(matchData),
   );
-  if (result.discards.length && !confirmed)
+  if (context.lost.length + result.discards.length && !confirmed)
     throw new AppError(
       "confirm",
-      "This changes who plays in later matches. Their scores will be cleared.",
-      result.discards.map((key) => labels.get(key) ?? key),
+      context.lost.length
+        ? "Scores that are already entered will be cleared."
+        : "This changes who plays in later matches. Their scores will be cleared.",
+      [
+        ...context.lost,
+        ...result.discards.map((key) => labels.get(key) ?? key),
+      ],
     );
 
   const rows = new Map(matches.map((row) => [row.key, row]));
